@@ -1,50 +1,88 @@
 package com.lilstiffy.mockgps.map.ui
 
-import android.location.Address
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.gms.maps.model.LatLng
-import com.lilstiffy.mockgps.mocking.data.MockLocationService
-import com.lilstiffy.mockgps.places.data.Geocoding
-import com.lilstiffy.mockgps.places.data.StorageManager
-import com.lilstiffy.mockgps.places.data.displayString
+import com.lilstiffy.mockgps.MockGpsApp
+import com.lilstiffy.mockgps.core.haptics.Haptics
+import com.lilstiffy.mockgps.mocking.domain.LocationMocker
+import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.LocationEntry
+import com.lilstiffy.mockgps.places.domain.LocationHistory
+import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 
-class MapViewModel : ViewModel() {
-    var markerPosition: MutableState<LatLng> = mutableStateOf(StorageManager.getLatestLocation())
+class MapViewModel(
+    private val favorites: FavoritesRepository,
+    history: LocationHistory,
+    private val geocoder: PlaceGeocoder,
+    private val mocker: LocationMocker,
+    private val haptics: Haptics,
+) : ViewModel() {
+    var markerPosition: MutableState<LatLng> = mutableStateOf(history.latest())
         private set
-    var address: MutableState<Address?> = mutableStateOf(null)
+    var addressLine: MutableState<String?> = mutableStateOf(null)
         private set
 
     var markerPositionIsFavorite: MutableState<Boolean> = mutableStateOf(false)
 
     fun updateMarkerPosition(latLng: LatLng) {
         markerPosition.value = latLng
-        MockLocationService.instance?.latLng = latLng
+        mocker.setTarget(latLng)
 
-        Geocoding.reverseGeocoding(latLng) { foundAddress ->
-            address.value = foundAddress
+        geocoder.addressLine(latLng) { foundAddressLine ->
+            addressLine.value = foundAddressLine
         }
 
         checkIfFavorite()
     }
 
+    /** Moves the marker to the first match for [term]; calls [onFound] only when there is one. */
+    fun search(term: String, onFound: () -> Unit) {
+        geocoder.search(term) { foundLatLng ->
+            foundLatLng?.let {
+                updateMarkerPosition(it)
+                onFound()
+            }
+        }
+    }
+
+    fun favoriteEntries(): List<LocationEntry> = favorites.all()
+
     fun toggleFavoriteForLocation() {
-        StorageManager.toggleFavoriteForPosition(currentLocationEntry())
+        favorites.toggle(currentLocationEntry())
         checkIfFavorite()
+        haptics.vibrate()
     }
 
     private fun checkIfFavorite() {
         val currentLocationEntry = currentLocationEntry()
-        markerPositionIsFavorite.value = StorageManager.containsFavoriteEntry(currentLocationEntry)
+        markerPositionIsFavorite.value = favorites.contains(currentLocationEntry)
     }
 
     private fun currentLocationEntry(): LocationEntry {
         return LocationEntry(
             latLng = markerPosition.value,
-            addressLine = address.value?.displayString()
+            addressLine = addressLine.value
         )
     }
 
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as MockGpsApp).container
+                MapViewModel(
+                    favorites = container.favorites,
+                    history = container.history,
+                    geocoder = container.geocoder,
+                    mocker = container.mocker,
+                    haptics = container.haptics,
+                )
+            }
+        }
+    }
 }

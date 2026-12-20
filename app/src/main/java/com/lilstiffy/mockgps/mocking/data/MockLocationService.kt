@@ -14,7 +14,6 @@ import android.util.Log
 import android.widget.Toast
 import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
-import com.lilstiffy.mockgps.places.data.StorageManager
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -24,7 +23,6 @@ class MockLocationService : Service() {
 
     companion object {
         const val TAG = "MockLocationService"
-        var instance: MockLocationService? = null
     }
 
     var isMocking = false
@@ -63,7 +61,7 @@ class MockLocationService : Service() {
     @SuppressLint("MissingPermission")
     private fun startMockingLocation() {
         // Will be added to location history if not existing.
-        StorageManager.addLocationToHistory(latLng)
+        (application as MockGpsApp).container.history.add(latLng)
 
         if (!isMocking) {
             isMocking = true
@@ -111,7 +109,7 @@ class MockLocationService : Service() {
             successfullyAdded = true
             return successfullyAdded
         } catch (se: SecurityException) {
-            val ctx = MockGpsApp.shared.applicationContext
+            val ctx = applicationContext
             GlobalScope.launch(Dispatchers.Main) {
                 Toast.makeText(
                     ctx,

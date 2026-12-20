@@ -1,0 +1,29 @@
+package com.lilstiffy.mockgps
+
+import android.content.Context
+import com.lilstiffy.mockgps.core.haptics.Haptics
+import com.lilstiffy.mockgps.core.haptics.VibratorHaptics
+import com.lilstiffy.mockgps.mocking.data.ServiceLocationMocker
+import com.lilstiffy.mockgps.places.data.AndroidPlaceGeocoder
+import com.lilstiffy.mockgps.places.data.SharedPrefsFavoritesRepository
+import com.lilstiffy.mockgps.places.data.SharedPrefsLocationHistory
+import com.lilstiffy.mockgps.places.domain.FavoritesRepository
+import com.lilstiffy.mockgps.places.domain.LocationHistory
+import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
+
+/** Builds the app's dependencies once, at startup. The only place that names implementations. */
+class AppContainer(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    val favorites: FavoritesRepository = SharedPrefsFavoritesRepository(prefs)
+    val history: LocationHistory = SharedPrefsLocationHistory(prefs)
+    val geocoder: PlaceGeocoder = AndroidPlaceGeocoder(context)
+    val haptics: Haptics = VibratorHaptics(context)
+
+    /** Concrete type: MainActivity attaches the bound service to it. */
+    val mocker = ServiceLocationMocker()
+
+    private companion object {
+        const val PREFS_NAME = "gpsprefs"
+    }
+}

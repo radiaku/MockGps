@@ -43,8 +43,6 @@ import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
 import com.lilstiffy.mockgps.core.permissions.LocationPermissions
 import com.lilstiffy.mockgps.core.ui.roundedShadow
-import com.lilstiffy.mockgps.places.data.Geocoding
-import com.lilstiffy.mockgps.places.data.StorageManager
 import com.lilstiffy.mockgps.places.ui.FavoritesListComponent
 import com.lilstiffy.mockgps.places.ui.SearchComponent
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +51,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
-    mapViewModel: MapViewModel = viewModel(),
+    mapViewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
     activity: MainActivity,
 ) {
     val scope = rememberCoroutineScope()
@@ -134,11 +132,8 @@ fun MapScreen(
                         return@SearchComponent
                     }
 
-                    Geocoding.geocoding(searchTerm) { foundLatLng ->
-                        foundLatLng?.let {
-                            mapViewModel.updateMarkerPosition(it)
-                            animateCamera()
-                        }
+                    mapViewModel.search(searchTerm) {
+                        animateCamera()
                     }
                 }
             )
@@ -168,7 +163,7 @@ fun MapScreen(
                 .padding(4.dp)
                 .zIndex(32f)
                 .roundedShadow(16.dp),
-            address = mapViewModel.address.value,
+            addressLine = mapViewModel.addressLine.value,
             latLng = mapViewModel.markerPosition.value,
             isMocking = isMocking,
             isFavorite = mapViewModel.markerPositionIsFavorite.value,
@@ -182,7 +177,7 @@ fun MapScreen(
                     showBottomSheet = false
                 },
                 sheetState = sheetState,
-                data = StorageManager.favorites,
+                data = mapViewModel.favoriteEntries(),
                 onEntryClicked = { clickedEntry ->
                     if (isMocking) {
                         Toast.makeText(

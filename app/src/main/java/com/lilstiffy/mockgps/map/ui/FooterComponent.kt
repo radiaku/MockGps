@@ -1,6 +1,5 @@
 package com.lilstiffy.mockgps.map.ui
 
-import android.location.Address
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,16 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.core.geo.prettyPrint
-import com.lilstiffy.mockgps.core.haptics.VibratorService
 import com.lilstiffy.mockgps.core.ui.theme.ButtonGreen
 import com.lilstiffy.mockgps.core.ui.theme.ButtonRed
 import com.lilstiffy.mockgps.core.ui.theme.Gold
-import com.lilstiffy.mockgps.places.data.displayString
 
 @Composable
 fun FooterComponent(
     modifier: Modifier = Modifier,
-    address: Address?,
+    addressLine: String?,
     latLng: LatLng,
     isMocking: Boolean,
     isFavorite: Boolean = false,
@@ -80,7 +77,7 @@ fun FooterComponent(
                         .fillMaxWidth(0.85f),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 3,
-                    text = address?.displayString() ?: "\n"
+                    text = addressLine ?: "\n"
                 )
             }
 
@@ -123,7 +120,6 @@ fun FooterComponent(
                         .align(Alignment.CenterVertically),
                     onClick = {
                         onFavorite()
-                        VibratorService.vibrate()
                     },
                     colors = IconButtonDefaults.iconButtonColors(
                         contentColor = if (isFavorite) Gold else Color.LightGray,

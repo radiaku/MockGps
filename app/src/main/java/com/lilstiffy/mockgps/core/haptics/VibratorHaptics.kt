@@ -6,11 +6,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 
-object VibratorService {
+class VibratorHaptics(context: Context) : Haptics {
     private var vibrator_s: VibratorManager? = null
     private var vibrator: Vibrator? = null
 
-    fun initialise(context: Context) {
+    init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             vibrator_s =
                 context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -19,7 +19,7 @@ object VibratorService {
         }
     }
 
-    fun vibrate() {
+    override fun vibrate() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             vibrator_s?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
         } else {

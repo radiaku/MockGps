@@ -16,25 +16,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
-import com.lilstiffy.mockgps.core.haptics.VibratorService
 import com.lilstiffy.mockgps.core.permissions.LocationPermissions
 import com.lilstiffy.mockgps.core.ui.theme.MockGpsTheme
 import com.lilstiffy.mockgps.map.ui.MapScreen
 import com.lilstiffy.mockgps.mocking.data.MockLocationService
 
 class MainActivity : ComponentActivity() {
-    private var mockLocationService: MockLocationService? = null
-        private set(value) {
-            field = value
-            MockLocationService.instance = value
-        }
+    private val container: AppContainer
+        get() = (application as MockGpsApp).container
 
     private var isBound = false
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName, service: IBinder) {
             val binder = service as MockLocationService.MockLocationBinder
-            mockLocationService = binder.getService()
+            container.mocker.attach(binder.getService())
             isBound = true
         }
 
@@ -45,14 +41,15 @@ class MainActivity : ComponentActivity() {
 
     fun toggleMocking(): Boolean {
         if (isBound && LocationPermissions.hasPermission(this)) {
-            mockLocationService?.toggleMocking()
-            if (mockLocationService?.isMocking == true) {
+            val mocker = container.mocker
+            mocker.toggle()
+            if (mocker.isMocking) {
                 Toast.makeText(this, "Mocking location...", Toast.LENGTH_SHORT).show()
-                VibratorService.vibrate()
+                container.haptics.vibrate()
                 return true
-            } else if (mockLocationService?.isMocking == false) {
+            } else {
                 Toast.makeText(this, "Stopped mocking location...", Toast.LENGTH_SHORT).show()
-                VibratorService.vibrate()
+                container.haptics.vibrate()
                 return false
             }
         } else if (!isBound && LocationPermissions.hasPermission(this))
