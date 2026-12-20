@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +72,13 @@ fun MapScreen(
         MapStyleOptions.loadRawResourceStyle(LocalContext.current, R.raw.style_json)
     else
         MapStyleOptions("")
+
+    LaunchedEffect(mapViewModel.searchMessage.value) {
+        mapViewModel.searchMessage.value?.let { message ->
+            Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
+            mapViewModel.searchMessageShown()
+        }
+    }
 
     fun animateCamera() {
         scope.launch(Dispatchers.Main) {

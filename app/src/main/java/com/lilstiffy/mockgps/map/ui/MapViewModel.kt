@@ -15,14 +15,17 @@ import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
 import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
 import com.lilstiffy.mockgps.mocking.domain.missingStep
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
+import com.lilstiffy.mockgps.places.domain.GeocodeResult
 import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
+import com.lilstiffy.mockgps.places.domain.PlaceSearch
 
 class MapViewModel(
     private val favorites: FavoritesRepository,
     history: LocationHistory,
     private val geocoder: PlaceGeocoder,
+    private val placeSearch: PlaceSearch,
     private val mocker: LocationMocker,
     private val haptics: Haptics,
     private val mockLocationSetup: MockLocationSetup,
@@ -50,12 +53,31 @@ class MapViewModel(
         checkIfFavorite()
     }
 
-    /** Moves the marker to the first match for [term]; calls [onFound] only when there is one. */
+    /** Message for the user after a search that found nothing or failed; null when none. */
+    var searchMessage: MutableState<String?> = mutableStateOf(null)
+        private set
+
+    fun searchMessageShown() {
+        searchMessage.value = null
+    }
+
+    /**
+     * Moves the marker to the best match for [term], nearby first; calls [onFound] only when there
+     * is one. Otherwise sets [searchMessage].
+     */
     fun search(term: String, onFound: () -> Unit) {
-        geocoder.search(term) { foundLatLng ->
-            foundLatLng?.let {
-                updateMarkerPosition(it)
-                onFound()
+        val trimmed = term.trim()
+        if (trimmed.isEmpty()) return
+
+        placeSearch.search(trimmed, markerPosition.value) { found ->
+            when (found) {
+                is GeocodeResult.Found -> {
+                    updateMarkerPosition(found.latLng)
+                    onFound()
+                }
+                GeocodeResult.NotFound -> searchMessage.value = "No place found for \"$trimmed\""
+                is GeocodeResult.Failed ->
+                    searchMessage.value = "Search failed. Check your connection and try again."
             }
         }
     }
@@ -91,6 +113,7 @@ class MapViewModel(
                     favorites = container.favorites,
                     history = container.history,
                     geocoder = container.geocoder,
+                    placeSearch = container.placeSearch,
                     mocker = container.mocker,
                     haptics = container.haptics,
                     mockLocationSetup = container.mockLocationSetup,

@@ -4,9 +4,9 @@ import com.google.android.gms.maps.model.LatLng
 
 /** Turns search text into a point, and a point into a readable address. */
 interface PlaceGeocoder {
-    /** Calls [result] with the first match for [term], or null when nothing matches. */
-    fun search(term: String, result: (LatLng?) -> Unit)
+    /** First match for [term], limited to [area] when it is not null. */
+    fun find(term: String, area: GeoBounds?, result: (GeocodeResult) -> Unit)
 
-    /** Calls [result] with the first address at [latLng] as one line, or null when none is found. */
+    /** First address at [latLng] as one line, or null. */
     fun addressLine(latLng: LatLng, result: (String?) -> Unit)
 }

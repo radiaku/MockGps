@@ -12,6 +12,7 @@ import com.lilstiffy.mockgps.places.data.SharedPrefsLocationHistory
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
+import com.lilstiffy.mockgps.places.domain.PlaceSearch
 
 /** Builds the app's dependencies once, at startup. The only place that names implementations. */
 class AppContainer(context: Context) {
@@ -20,6 +21,7 @@ class AppContainer(context: Context) {
     val favorites: FavoritesRepository = SharedPrefsFavoritesRepository(prefs)
     val history: LocationHistory = SharedPrefsLocationHistory(prefs)
     val geocoder: PlaceGeocoder = AndroidPlaceGeocoder(context)
+    val placeSearch = PlaceSearch(geocoder)
     val haptics: Haptics = VibratorHaptics(context)
     val mockLocationSetup: MockLocationSetup = AndroidMockLocationSetup(context)
 
