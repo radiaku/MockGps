@@ -11,6 +11,9 @@ import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
 import com.lilstiffy.mockgps.core.haptics.Haptics
 import com.lilstiffy.mockgps.mocking.domain.LocationMocker
+import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
+import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
+import com.lilstiffy.mockgps.mocking.domain.missingStep
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
@@ -22,6 +25,7 @@ class MapViewModel(
     private val geocoder: PlaceGeocoder,
     private val mocker: LocationMocker,
     private val haptics: Haptics,
+    private val mockLocationSetup: MockLocationSetup,
 ) : ViewModel() {
     var markerPosition: MutableState<LatLng> = mutableStateOf(history.latest())
         private set
@@ -50,6 +54,9 @@ class MapViewModel(
             }
         }
     }
+
+    /** The setting the user still has to turn on before Start can work, or null when ready. */
+    fun missingMockSetupStep(): MockSetupStep? = mockLocationSetup.missingStep()
 
     fun favoriteEntries(): List<LocationEntry> = favorites.all()
 
@@ -81,6 +88,7 @@ class MapViewModel(
                     geocoder = container.geocoder,
                     mocker = container.mocker,
                     haptics = container.haptics,
+                    mockLocationSetup = container.mockLocationSetup,
                 )
             }
         }

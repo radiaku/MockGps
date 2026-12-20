@@ -3,7 +3,9 @@ package com.lilstiffy.mockgps
 import android.content.Context
 import com.lilstiffy.mockgps.core.haptics.Haptics
 import com.lilstiffy.mockgps.core.haptics.VibratorHaptics
+import com.lilstiffy.mockgps.mocking.data.AndroidMockLocationSetup
 import com.lilstiffy.mockgps.mocking.data.ServiceLocationMocker
+import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
 import com.lilstiffy.mockgps.places.data.AndroidPlaceGeocoder
 import com.lilstiffy.mockgps.places.data.SharedPrefsFavoritesRepository
 import com.lilstiffy.mockgps.places.data.SharedPrefsLocationHistory
@@ -19,6 +21,7 @@ class AppContainer(context: Context) {
     val history: LocationHistory = SharedPrefsLocationHistory(prefs)
     val geocoder: PlaceGeocoder = AndroidPlaceGeocoder(context)
     val haptics: Haptics = VibratorHaptics(context)
+    val mockLocationSetup: MockLocationSetup = AndroidMockLocationSetup(context)
 
     /** Concrete type: MainActivity attaches the bound service to it. */
     val mocker = ServiceLocationMocker()

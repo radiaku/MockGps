@@ -43,6 +43,8 @@ import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
 import com.lilstiffy.mockgps.core.permissions.LocationPermissions
 import com.lilstiffy.mockgps.core.ui.roundedShadow
+import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
+import com.lilstiffy.mockgps.mocking.ui.MockSetupDialog
 import com.lilstiffy.mockgps.places.ui.FavoritesListComponent
 import com.lilstiffy.mockgps.places.ui.SearchComponent
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +59,7 @@ fun MapScreen(
     val scope = rememberCoroutineScope()
 
     var isMocking by remember { mutableStateOf(false) }
+    var mockSetupStep by remember { mutableStateOf<MockSetupStep?>(null) }
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(mapViewModel.markerPosition.value, 15f)
     }
@@ -167,9 +170,20 @@ fun MapScreen(
             latLng = mapViewModel.markerPosition.value,
             isMocking = isMocking,
             isFavorite = mapViewModel.markerPositionIsFavorite.value,
-            onStart = { isMocking = activity.toggleMocking() },
+            onStart = {
+                if (!isMocking) {
+                    val missingStep = mapViewModel.missingMockSetupStep()
+                    if (missingStep != null) {
+                        mockSetupStep = missingStep
+                        return@FooterComponent
+                    }
+                }
+                isMocking = activity.toggleMocking()
+            },
             onFavorite = { mapViewModel.toggleFavoriteForLocation() }
         )
+
+        mockSetupStep?.let { MockSetupDialog(step = it, onDismiss = { mockSetupStep = null }) }
 
         if (showBottomSheet) {
             FavoritesListComponent(
