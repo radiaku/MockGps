@@ -1,16 +1,7 @@
-import java.io.FileInputStream
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-}
-
-var props = Properties()
-var propsFile = rootProject.file("env.properties")
-if (propsFile.exists()) {
-    props.load(FileInputStream(propsFile))
 }
 
 android {
@@ -23,8 +14,6 @@ android {
         targetSdk = 34
         versionCode = 5
         versionName = "1.0.4"
-
-        manifestPlaceholders["API_KEY"] = props.getProperty("MAPS_API_KEY") ?: ""
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -79,8 +68,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
-    // Google maps for Compose
-    implementation("com.google.maps.android:maps-compose:4.3.0")
+    // MapLibre map (OpenFreeMap tiles, no API key). The OpenGL ES build: the default
+    // android-sdk renders with Vulkan and crashes where no Vulkan GPU is available.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
     // Viewmodel
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")

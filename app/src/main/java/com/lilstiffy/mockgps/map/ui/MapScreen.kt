@@ -27,29 +27,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.MapStyleOptions
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.rememberCameraPositionState
 import com.lilstiffy.mockgps.MainActivity
-import com.lilstiffy.mockgps.R
-import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.permissions.LocationPermissions
 import com.lilstiffy.mockgps.core.ui.roundedShadow
 import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
 import com.lilstiffy.mockgps.mocking.ui.MockSetupDialog
 import com.lilstiffy.mockgps.places.ui.FavoritesListComponent
 import com.lilstiffy.mockgps.places.ui.SearchComponent
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,17 +51,16 @@ fun MapScreen(
 
     var isMocking by remember { mutableStateOf(false) }
     var mockSetupStep by remember { mutableStateOf<MockSetupStep?>(null) }
-    val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(mapViewModel.markerPosition.value.toGoogle(), 15f)
-    }
+    val cameraState = rememberMapCameraState()
+    var footerHeightPx by remember { mutableStateOf(0) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
 
-    val MapStyle = if (isSystemInDarkTheme())
-        MapStyleOptions.loadRawResourceStyle(LocalContext.current, R.raw.style_json)
-    else
-        MapStyleOptions("")
+    LaunchedEffect(Unit) {
+        LocationPermissions.requestPermissions(activity)
+        mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
+    }
 
     LaunchedEffect(mapViewModel.searchMessage.value) {
         mapViewModel.searchMessage.value?.let { message ->
@@ -82,45 +70,22 @@ fun MapScreen(
     }
 
     fun animateCamera() {
-        scope.launch(Dispatchers.Main) {
-            cameraPositionState.animate(
-                update = CameraUpdateFactory.newCameraPosition(
-                    CameraPosition(mapViewModel.markerPosition.value.toGoogle(), 15f, 0f, 0f)
-                ),
-                durationMs = 1000
-            )
-        }
+        cameraState.animateTo(mapViewModel.markerPosition.value)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Google maps
-        GoogleMap(
+        PointPickerMap(
             modifier = Modifier.fillMaxSize(),
-            onMapLoaded = {
-                LocationPermissions.requestPermissions(activity)
-                mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
-            },
-            properties = MapProperties(
-                mapStyleOptions = MapStyle
-            ),
-            uiSettings = MapUiSettings(
-                tiltGesturesEnabled = false,
-                myLocationButtonEnabled = false,
-                zoomControlsEnabled = false,
-                mapToolbarEnabled = false,
-                compassEnabled = false
-            ),
+            marker = mapViewModel.markerPosition.value,
+            darkTheme = isSystemInDarkTheme(),
+            cameraState = cameraState,
             onMapClick = { latLng ->
                 if (!isMocking) {
-                    mapViewModel.updateMarkerPosition(LatLng(latLng.latitude, latLng.longitude))
+                    mapViewModel.updateMarkerPosition(latLng)
                 }
             },
-            cameraPositionState = cameraPositionState
-        ) {
-            Marker(
-                state = MarkerState(mapViewModel.markerPosition.value.toGoogle())
-            )
-        }
+            bottomInset = with(LocalDensity.current) { footerHeightPx.toDp() },
+        )
 
         Column(
             modifier = Modifier.statusBarsPadding()
@@ -170,6 +135,7 @@ fun MapScreen(
         FooterComponent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .onSizeChanged { footerHeightPx = it.height }
                 .fillMaxWidth(1f)
                 .navigationBarsPadding()
                 .padding(4.dp)
@@ -224,5 +190,3 @@ fun MapScreen(
 
     }
 }
-
-private fun LatLng.toGoogle() = com.google.android.gms.maps.model.LatLng(latitude, longitude)

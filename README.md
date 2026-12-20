@@ -15,6 +15,7 @@ This Android app allows users to mock their device's location, providing a conve
 - **Real-Time Updates:** Update the mock location in real-time for dynamic testing scenarios.
 - **Permissions:** Ensure that the app has the necessary location-related permissions to function correctly.
 - **Easy-to-Use Interface:** Simple user interface.
+- **No API Key:** The map uses OpenStreetMap data via OpenFreeMap (rendered with MapLibre), so it needs no API key or billing.
 
 ## Getting Started
 
