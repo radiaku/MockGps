@@ -16,3 +16,6 @@ local.properties
 env.properties
 keystore
 app/release
+# Local Claude memory and instructions (personal, not shared)
+/braintree/
+CLAUDE.local.md
