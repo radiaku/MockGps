@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.extensions
+package com.lilstiffy.mockgps.core.geo
 
 import com.google.android.gms.maps.model.LatLng
 

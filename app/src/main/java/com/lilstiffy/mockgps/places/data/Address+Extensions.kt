@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.extensions
+package com.lilstiffy.mockgps.places.data
 
 import android.location.Address
 

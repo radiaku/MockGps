@@ -1,8 +1,8 @@
 package com.lilstiffy.mockgps
 
 import android.app.Application
-import com.lilstiffy.mockgps.service.VibratorService
-import com.lilstiffy.mockgps.storage.StorageManager
+import com.lilstiffy.mockgps.core.haptics.VibratorService
+import com.lilstiffy.mockgps.places.data.StorageManager
 
 class MockGpsApp : Application() {
     companion object {

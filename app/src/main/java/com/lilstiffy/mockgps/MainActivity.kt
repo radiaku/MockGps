@@ -16,11 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.view.WindowCompat
-import com.lilstiffy.mockgps.service.LocationHelper
-import com.lilstiffy.mockgps.service.MockLocationService
-import com.lilstiffy.mockgps.service.VibratorService
-import com.lilstiffy.mockgps.ui.screens.MapScreen
-import com.lilstiffy.mockgps.ui.theme.MockGpsTheme
+import com.lilstiffy.mockgps.core.haptics.VibratorService
+import com.lilstiffy.mockgps.core.permissions.LocationPermissions
+import com.lilstiffy.mockgps.core.ui.theme.MockGpsTheme
+import com.lilstiffy.mockgps.map.ui.MapScreen
+import com.lilstiffy.mockgps.mocking.data.MockLocationService
 
 class MainActivity : ComponentActivity() {
     private var mockLocationService: MockLocationService? = null
@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun toggleMocking(): Boolean {
-        if (isBound && LocationHelper.hasPermission(this)) {
+        if (isBound && LocationPermissions.hasPermission(this)) {
             mockLocationService?.toggleMocking()
             if (mockLocationService?.isMocking == true) {
                 Toast.makeText(this, "Mocking location...", Toast.LENGTH_SHORT).show()
@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                 VibratorService.vibrate()
                 return false
             }
-        } else if (!isBound && LocationHelper.hasPermission(this))
+        } else if (!isBound && LocationPermissions.hasPermission(this))
             Toast.makeText(this, "Service not bound", Toast.LENGTH_SHORT).show()
         else
             Toast.makeText(this, "No Location permission", Toast.LENGTH_SHORT).show()

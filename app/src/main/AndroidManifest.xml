@@ -41,7 +41,7 @@
             android:value="${API_KEY}" />
 
         <service
-            android:name=".service.MockLocationService"
+            android:name=".mocking.data.MockLocationService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="location" />

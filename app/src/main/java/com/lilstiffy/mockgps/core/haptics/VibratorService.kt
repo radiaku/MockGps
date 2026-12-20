@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.service
+package com.lilstiffy.mockgps.core.haptics
 
 import android.content.Context
 import android.os.Build

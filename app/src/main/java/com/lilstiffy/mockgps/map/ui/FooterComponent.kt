@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.ui.components
+package com.lilstiffy.mockgps.map.ui
 
 import android.location.Address
 import androidx.compose.foundation.background
@@ -32,12 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.maps.model.LatLng
-import com.lilstiffy.mockgps.extensions.displayString
-import com.lilstiffy.mockgps.extensions.prettyPrint
-import com.lilstiffy.mockgps.service.VibratorService
-import com.lilstiffy.mockgps.ui.theme.ButtonGreen
-import com.lilstiffy.mockgps.ui.theme.ButtonRed
-import com.lilstiffy.mockgps.ui.theme.Gold
+import com.lilstiffy.mockgps.core.geo.prettyPrint
+import com.lilstiffy.mockgps.core.haptics.VibratorService
+import com.lilstiffy.mockgps.core.ui.theme.ButtonGreen
+import com.lilstiffy.mockgps.core.ui.theme.ButtonRed
+import com.lilstiffy.mockgps.core.ui.theme.Gold
+import com.lilstiffy.mockgps.places.data.displayString
 
 @Composable
 fun FooterComponent(

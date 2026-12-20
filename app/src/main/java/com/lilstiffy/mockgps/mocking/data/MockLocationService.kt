@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.service
+package com.lilstiffy.mockgps.mocking.data
 
 import android.annotation.SuppressLint
 import android.app.Service
@@ -14,7 +14,7 @@ import android.util.Log
 import android.widget.Toast
 import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
-import com.lilstiffy.mockgps.storage.StorageManager
+import com.lilstiffy.mockgps.places.data.StorageManager
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope

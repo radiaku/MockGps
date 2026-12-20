@@ -1,15 +1,15 @@
-package com.lilstiffy.mockgps.ui.screens.viewmodels
+package com.lilstiffy.mockgps.map.ui
 
 import android.location.Address
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import com.google.android.gms.maps.model.LatLng
-import com.lilstiffy.mockgps.extensions.displayString
-import com.lilstiffy.mockgps.service.LocationHelper
-import com.lilstiffy.mockgps.service.MockLocationService
-import com.lilstiffy.mockgps.storage.StorageManager
-import com.lilstiffy.mockgps.ui.models.LocationEntry
+import com.lilstiffy.mockgps.mocking.data.MockLocationService
+import com.lilstiffy.mockgps.places.data.Geocoding
+import com.lilstiffy.mockgps.places.data.StorageManager
+import com.lilstiffy.mockgps.places.data.displayString
+import com.lilstiffy.mockgps.places.domain.LocationEntry
 
 class MapViewModel : ViewModel() {
     var markerPosition: MutableState<LatLng> = mutableStateOf(StorageManager.getLatestLocation())
@@ -23,7 +23,7 @@ class MapViewModel : ViewModel() {
         markerPosition.value = latLng
         MockLocationService.instance?.latLng = latLng
 
-        LocationHelper.reverseGeocoding(latLng) { foundAddress ->
+        Geocoding.reverseGeocoding(latLng) { foundAddress ->
             address.value = foundAddress
         }
 

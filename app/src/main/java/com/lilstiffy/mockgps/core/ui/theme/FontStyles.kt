@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.ui.theme
+package com.lilstiffy.mockgps.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle

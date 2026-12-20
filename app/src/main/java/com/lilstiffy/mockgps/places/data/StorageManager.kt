@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.storage
+package com.lilstiffy.mockgps.places.data
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -6,14 +6,15 @@ import androidx.core.content.edit
 import com.google.android.gms.maps.model.LatLng
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.lilstiffy.mockgps.extensions.equalTo
-import com.lilstiffy.mockgps.service.LocationHelper
-import com.lilstiffy.mockgps.ui.models.LocationEntry
+import com.lilstiffy.mockgps.core.geo.equalTo
+import com.lilstiffy.mockgps.places.domain.LocationEntry
 
 object StorageManager {
     private const val PREF = "gpsprefs"
     private const val KEY_HISTORY = "history"
     private const val KEY_FAVORITES = "favorites"
+
+    private val DEFAULT_LOCATION = LatLng(40.712776, -74.005974)
 
     private lateinit var pref: SharedPreferences
 
@@ -22,7 +23,7 @@ object StorageManager {
     }
 
     fun getLatestLocation(): LatLng {
-        return locationHistory.lastOrNull() ?: LocationHelper.DEFAULT_LOCATION
+        return locationHistory.lastOrNull() ?: DEFAULT_LOCATION
     }
 
     fun addLocationToHistory(latLng: LatLng) {

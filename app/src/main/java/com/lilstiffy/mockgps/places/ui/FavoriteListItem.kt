@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.ui.components.listitems
+package com.lilstiffy.mockgps.places.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -19,8 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.lilstiffy.mockgps.extensions.prettyPrint
-import com.lilstiffy.mockgps.ui.models.LocationEntry
+import com.lilstiffy.mockgps.core.geo.prettyPrint
+import com.lilstiffy.mockgps.places.domain.LocationEntry
 
 @Composable
 fun FavoriteListItem(

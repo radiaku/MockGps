@@ -1,38 +1,13 @@
-package com.lilstiffy.mockgps.service
+package com.lilstiffy.mockgps.places.data
 
-import android.Manifest.permission.ACCESS_COARSE_LOCATION
-import android.Manifest.permission.ACCESS_FINE_LOCATION
-import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.os.Build
-import androidx.activity.ComponentActivity
-import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
 
 
-object LocationHelper {
-    private const val REQUEST_CODE = 69
-    val DEFAULT_LOCATION = LatLng(40.712776, -74.005974)
-
-    fun requestPermissions(activity: ComponentActivity) {
-        activity.requestPermissions(
-            arrayOf(
-                ACCESS_FINE_LOCATION,
-                ACCESS_COARSE_LOCATION
-            ), REQUEST_CODE
-        )
-    }
-
-    fun hasPermission(activity: ComponentActivity): Boolean {
-        return ContextCompat.checkSelfPermission(
-            activity,
-            ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    // Geocoding
+object Geocoding {
     fun reverseGeocoding(latLng: LatLng, result: (Address?) -> Unit) {
         val geocoder = Geocoder(MockGpsApp.shared.applicationContext)
 

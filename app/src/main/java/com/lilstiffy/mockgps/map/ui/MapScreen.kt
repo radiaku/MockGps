@@ -1,4 +1,4 @@
-package com.lilstiffy.mockgps.ui.screens
+package com.lilstiffy.mockgps.map.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -41,13 +41,12 @@ import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
-import com.lilstiffy.mockgps.extensions.roundedShadow
-import com.lilstiffy.mockgps.service.LocationHelper
-import com.lilstiffy.mockgps.storage.StorageManager
-import com.lilstiffy.mockgps.ui.components.FavoritesListComponent
-import com.lilstiffy.mockgps.ui.components.FooterComponent
-import com.lilstiffy.mockgps.ui.components.SearchComponent
-import com.lilstiffy.mockgps.ui.screens.viewmodels.MapViewModel
+import com.lilstiffy.mockgps.core.permissions.LocationPermissions
+import com.lilstiffy.mockgps.core.ui.roundedShadow
+import com.lilstiffy.mockgps.places.data.Geocoding
+import com.lilstiffy.mockgps.places.data.StorageManager
+import com.lilstiffy.mockgps.places.ui.FavoritesListComponent
+import com.lilstiffy.mockgps.places.ui.SearchComponent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -88,7 +87,7 @@ fun MapScreen(
         GoogleMap(
             modifier = Modifier.fillMaxSize(),
             onMapLoaded = {
-                LocationHelper.requestPermissions(activity)
+                LocationPermissions.requestPermissions(activity)
                 mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
             },
             properties = MapProperties(
@@ -135,7 +134,7 @@ fun MapScreen(
                         return@SearchComponent
                     }
 
-                    LocationHelper.geocoding(searchTerm) { foundLatLng ->
+                    Geocoding.geocoding(searchTerm) { foundLatLng ->
                         foundLatLng?.let {
                             mapViewModel.updateMarkerPosition(it)
                             animateCamera()
