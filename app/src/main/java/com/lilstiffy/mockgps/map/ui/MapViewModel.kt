@@ -34,6 +34,11 @@ class MapViewModel(
 
     var markerPositionIsFavorite: MutableState<Boolean> = mutableStateOf(false)
 
+    init {
+        // Until the user picks a point, mock the marker the screen opens on.
+        mocker.setTarget(markerPosition.value)
+    }
+
     fun updateMarkerPosition(latLng: LatLng) {
         markerPosition.value = latLng
         mocker.setTarget(latLng)

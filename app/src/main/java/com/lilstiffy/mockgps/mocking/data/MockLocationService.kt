@@ -28,7 +28,8 @@ class MockLocationService : Service() {
     var isMocking = false
         private set
 
-    lateinit var latLng: LatLng
+    /** The point to report. Null until a target is set; mocking won't start without one. */
+    var latLng: LatLng? = null
 
     private val locationManager by lazy {
         getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -60,8 +61,14 @@ class MockLocationService : Service() {
     @OptIn(DelicateCoroutinesApi::class)
     @SuppressLint("MissingPermission")
     private fun startMockingLocation() {
+        val target = latLng
+        if (target == null) {
+            Log.w(TAG, "Mock location not started: no target point")
+            return
+        }
+
         // Will be added to location history if not existing.
-        (application as MockGpsApp).container.history.add(latLng)
+        (application as MockGpsApp).container.history.add(target)
 
         if (!isMocking) {
             isMocking = true
@@ -130,10 +137,11 @@ class MockLocationService : Service() {
         locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
 
         while (isMocking) {
+            val target = latLng ?: break
             val mockLocation = Location(LocationManager.GPS_PROVIDER).apply {
                 // Set your mock coordinates here
-                latitude = latLng.latitude
-                longitude = latLng.longitude
+                latitude = target.latitude
+                longitude = target.longitude
                 altitude = 12.5
                 time = System.currentTimeMillis()
                 accuracy = 2f
