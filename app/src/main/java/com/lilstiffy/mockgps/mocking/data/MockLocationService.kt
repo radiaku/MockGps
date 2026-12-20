@@ -12,8 +12,8 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
-import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
+import com.lilstiffy.mockgps.core.geo.LatLng
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope

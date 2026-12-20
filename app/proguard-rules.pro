@@ -35,3 +35,4 @@
 -keepattributes AnnotationDefault,RuntimeVisibleAnnotations
 
 -keep class com.lilstiffy.mockgps.places.domain.** { *; }
+-keep class com.lilstiffy.mockgps.core.geo.LatLng { *; }

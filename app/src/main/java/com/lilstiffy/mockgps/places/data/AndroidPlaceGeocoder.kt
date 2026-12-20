@@ -6,7 +6,7 @@ import android.location.Geocoder
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.places.domain.GeoBounds
 import com.lilstiffy.mockgps.places.domain.GeocodeResult
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder

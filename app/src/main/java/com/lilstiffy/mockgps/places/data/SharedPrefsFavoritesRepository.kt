@@ -2,7 +2,6 @@ package com.lilstiffy.mockgps.places.data
 
 import android.content.SharedPreferences
 import com.google.gson.reflect.TypeToken
-import com.lilstiffy.mockgps.core.geo.equalTo
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.LocationEntry
 
@@ -16,7 +15,7 @@ class SharedPrefsFavoritesRepository(prefs: SharedPreferences) : FavoritesReposi
     override fun all(): List<LocationEntry> = store.read()
 
     override fun contains(entry: LocationEntry): Boolean {
-        return store.read().any { it.latLng.equalTo(entry.latLng) }
+        return store.read().any { it.latLng == entry.latLng }
     }
 
     override fun toggle(entry: LocationEntry) {
@@ -31,7 +30,7 @@ class SharedPrefsFavoritesRepository(prefs: SharedPreferences) : FavoritesReposi
 
     private fun remove(entry: LocationEntry) {
         val favorites = store.read()
-        favorites.removeIf { it.latLng.equalTo(entry.latLng) }
+        favorites.removeIf { it.latLng == entry.latLng }
         store.write(favorites)
     }
 

@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.places.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,6 +20,6 @@ class GeoBoundsTest {
         val box = GeoBounds.around(LatLng(89.9, 170.0), 25.0)
 
         assertEquals(90.0, box.northEast.latitude, 0.0)
-        assertEquals(180.0, box.northEast.longitude, 0.001)
+        assertEquals(180.0, box.northEast.longitude, 0.0)
     }
 }

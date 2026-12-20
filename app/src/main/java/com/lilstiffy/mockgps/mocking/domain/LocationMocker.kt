@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.mocking.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 
 /** Feeds a chosen point to the device as its GPS location. */
 interface LocationMocker {

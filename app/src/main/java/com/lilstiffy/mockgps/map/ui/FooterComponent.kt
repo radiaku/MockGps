@@ -30,7 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.geo.prettyPrint
 import com.lilstiffy.mockgps.core.ui.theme.ButtonGreen
 import com.lilstiffy.mockgps.core.ui.theme.ButtonRed

@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.places.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 
 /** Searches near a point first, then anywhere. */
 class PlaceSearch(

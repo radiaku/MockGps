@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.places.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 
 /** Turns search text into a point, and a point into a readable address. */
 interface PlaceGeocoder {

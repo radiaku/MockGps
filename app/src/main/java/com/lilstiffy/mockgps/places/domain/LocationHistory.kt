@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.places.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 
 /** Points that have been mocked, oldest first. */
 interface LocationHistory {

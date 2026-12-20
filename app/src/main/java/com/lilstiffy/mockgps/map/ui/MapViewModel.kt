@@ -7,8 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.google.android.gms.maps.model.LatLng
 import com.lilstiffy.mockgps.MockGpsApp
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.haptics.Haptics
 import com.lilstiffy.mockgps.mocking.domain.LocationMocker
 import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup

@@ -42,6 +42,7 @@ import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.permissions.LocationPermissions
 import com.lilstiffy.mockgps.core.ui.roundedShadow
 import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
@@ -62,7 +63,7 @@ fun MapScreen(
     var isMocking by remember { mutableStateOf(false) }
     var mockSetupStep by remember { mutableStateOf<MockSetupStep?>(null) }
     val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(mapViewModel.markerPosition.value, 15f)
+        position = CameraPosition.fromLatLngZoom(mapViewModel.markerPosition.value.toGoogle(), 15f)
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -84,7 +85,7 @@ fun MapScreen(
         scope.launch(Dispatchers.Main) {
             cameraPositionState.animate(
                 update = CameraUpdateFactory.newCameraPosition(
-                    CameraPosition(mapViewModel.markerPosition.value, 15f, 0f, 0f)
+                    CameraPosition(mapViewModel.markerPosition.value.toGoogle(), 15f, 0f, 0f)
                 ),
                 durationMs = 1000
             )
@@ -111,13 +112,13 @@ fun MapScreen(
             ),
             onMapClick = { latLng ->
                 if (!isMocking) {
-                    mapViewModel.updateMarkerPosition(latLng)
+                    mapViewModel.updateMarkerPosition(LatLng(latLng.latitude, latLng.longitude))
                 }
             },
             cameraPositionState = cameraPositionState
         ) {
             Marker(
-                state = MarkerState(mapViewModel.markerPosition.value)
+                state = MarkerState(mapViewModel.markerPosition.value.toGoogle())
             )
         }
 
@@ -223,3 +224,5 @@ fun MapScreen(
 
     }
 }
+
+private fun LatLng.toGoogle() = com.google.android.gms.maps.model.LatLng(latitude, longitude)

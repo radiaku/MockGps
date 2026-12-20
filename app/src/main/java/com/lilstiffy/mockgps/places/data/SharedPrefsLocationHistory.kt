@@ -1,8 +1,8 @@
 package com.lilstiffy.mockgps.places.data
 
 import android.content.SharedPreferences
-import com.google.android.gms.maps.model.LatLng
 import com.google.gson.reflect.TypeToken
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 
 class SharedPrefsLocationHistory(prefs: SharedPreferences) : LocationHistory {

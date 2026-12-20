@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.mocking.data
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.mocking.domain.LocationMocker
 
 /**

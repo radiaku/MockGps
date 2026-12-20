@@ -1,6 +1,6 @@
 package com.lilstiffy.mockgps.places.domain
 
-import com.google.android.gms.maps.model.LatLng
+import com.lilstiffy.mockgps.core.geo.LatLng
 import kotlin.math.cos
 import kotlin.math.max
 
@@ -9,9 +9,6 @@ data class GeoBounds(val southWest: LatLng, val northEast: LatLng) {
     companion object {
         private const val KM_PER_DEGREE_LAT = 111.0
         private const val MIN_COS = 0.01
-
-        /** Just under 180: [LatLng] wraps exactly 180 to -180. */
-        private const val MAX_LNG = 179.999999
 
         /**
          * A box [radiusKm] around [center] in every direction. Latitude and longitude are clamped
@@ -24,11 +21,11 @@ data class GeoBounds(val southWest: LatLng, val northEast: LatLng) {
             return GeoBounds(
                 southWest = LatLng(
                     (center.latitude - latDelta).coerceIn(-90.0, 90.0),
-                    (center.longitude - lngDelta).coerceIn(-180.0, MAX_LNG)
+                    (center.longitude - lngDelta).coerceIn(-180.0, 180.0)
                 ),
                 northEast = LatLng(
                     (center.latitude + latDelta).coerceIn(-90.0, 90.0),
-                    (center.longitude + lngDelta).coerceIn(-180.0, MAX_LNG)
+                    (center.longitude + lngDelta).coerceIn(-180.0, 180.0)
                 )
             )
         }
