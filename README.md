@@ -92,9 +92,11 @@ Releases are built and signed by GitHub Actions (`.github/workflows/release.yml`
    in `docs/releases/v<version>.md`.
 2. Commit, push `master`, then push a tag: `git tag v1.2.0 && git push origin v1.2.0`.
 
-The workflow signs the APK with the release key from the repository secrets
-`RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`, checks the signing certificate and
-that the version matches the tag, and publishes the release with the APK attached.
+Pushing `master` starts no workflow; only the tag does, so a release is a single run. That run
+builds, runs lint and the unit tests, signs the APK with the release key from the repository
+secrets `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`, checks the signing
+certificate and that the version matches the tag, and publishes the release with the APK
+attached.
 
 To sign on your own machine, put a `keystore.properties` file (never committed) in the project
 root with `storeFile`, `passwordFile` (a file holding only the password) and `keyAlias`;

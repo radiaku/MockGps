@@ -1,6 +1,8 @@
 name: Release
 
-# Push a tag like v1.2.0 to build a signed APK and publish it as a GitHub release.
+# Push a tag like v1.2.0 to build a signed APK and publish it as a GitHub release. This is the
+# only workflow that runs on a push: pushing master starts nothing. ./gradlew build runs lint and
+# the unit tests before anything is published.
 # Needs two repository secrets: RELEASE_KEYSTORE_BASE64 (the release keystore, base64) and
 # RELEASE_KEYSTORE_PASSWORD (its password, used for the store and the key).
 on:

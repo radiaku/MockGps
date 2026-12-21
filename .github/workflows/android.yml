@@ -1,10 +1,12 @@
 name: Android CI
 
+# Not on pushes to master: builds run only when a v* tag is pushed (release.yml, which also
+# runs lint and the tests), so a release is one run. This one checks pull requests, and can be
+# started by hand from the Actions tab.
 on:
-  push:
-    branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
 
 jobs:
   build:
