@@ -55,10 +55,15 @@ jobs:
     - name: Check the signature and version
       run: |
         BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-        CERT=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
-          | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-        if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
-          echo "::error::APK is signed with $CERT, expected $EXPECTED_CERT_SHA256"
+        # apksigner words this differently across build-tools versions ("Signer #1 certificate
+        # SHA-256 digest:" up to 36, "V2 Signer: certificate SHA-256 digest:" from 37), so take
+        # every SHA-256 line and require all of them to be our key. Fails here if unsigned.
+        SIGNERS=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK")
+        CERTS=$(printf '%s\n' "$SIGNERS" \
+          | grep -oE 'certificate SHA-256 digest: [0-9a-f]{64}' | awk '{print $NF}' | sort -u)
+        if [ "$CERTS" != "$EXPECTED_CERT_SHA256" ]; then
+          printf '%s\n' "$SIGNERS"
+          echo "::error::APK is signed with [$(echo $CERTS)], expected $EXPECTED_CERT_SHA256"
           exit 1
         fi
         VERSION=$("$BUILD_TOOLS/aapt2" dump badging "$APK" \
