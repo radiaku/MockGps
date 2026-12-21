@@ -1,13 +1,14 @@
 package com.lilstiffy.mockgps.core.geo
 
+import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-fun LatLng.prettyPrint(): String {
-    return "Lat: ${this.latitude}\nLng: ${this.longitude}"
-}
+/** "Lat: -6.175308" and "Lng: 106.827111" on two lines: six decimals is about 11 cm. */
+fun LatLng.prettyPrint(): String =
+    String.format(Locale.US, "Lat: %.6f\nLng: %.6f", latitude, longitude)
 
 /** Distance to [other] in metres along the Earth's surface (haversine, mean Earth radius). */
 fun LatLng.distanceMetersTo(other: LatLng): Double {

@@ -47,6 +47,10 @@ class MapViewModel(
     var addressLine: MutableState<String?> = mutableStateOf(null)
         private set
 
+    /** A photo of the place under the marker, when it came from a search result that had one. */
+    var placePhotoUrl: MutableState<String?> = mutableStateOf(null)
+        private set
+
     var markerPositionIsFavorite: MutableState<Boolean> = mutableStateOf(false)
 
     /** Whether mocking is on and its point. Follows stops and resumes the screen didn't ask for. */
@@ -70,16 +74,20 @@ class MapViewModel(
     private var markerMoves = 0
     private var startupLocateDone = false
 
-    /** Moves the marker to [latLng]; a [knownAddress] is shown as is instead of looking one up. */
-    fun updateMarkerPosition(latLng: LatLng, knownAddress: String? = null) {
-        showMarker(latLng, knownAddress)
+    /**
+     * Moves the marker to [latLng]; a [knownAddress] is shown as is instead of looking one up.
+     * [photoUrl] is the place's photo; any move without one clears the previous photo.
+     */
+    fun updateMarkerPosition(latLng: LatLng, knownAddress: String? = null, photoUrl: String? = null) {
+        showMarker(latLng, knownAddress, photoUrl)
         mocker.setTarget(latLng)
     }
 
     /** Shows [latLng] as the marker, without telling the mocker. */
-    private fun showMarker(latLng: LatLng, knownAddress: String? = null) {
+    private fun showMarker(latLng: LatLng, knownAddress: String? = null, photoUrl: String? = null) {
         markerMoves++
         markerPosition.value = latLng
+        placePhotoUrl.value = photoUrl
 
         if (knownAddress != null) {
             addressLine.value = knownAddress
@@ -198,7 +206,7 @@ class MapViewModel(
                 is PlaceSearchResult.Found -> {
                     val match = found.matches.singleOrNull()
                     if (match != null) {
-                        updateMarkerPosition(match.latLng, match.label)
+                        updateMarkerPosition(match.latLng, match.label, match.photoUrl)
                         onFound()
                     } else {
                         searchTerm.value = trimmed
@@ -217,7 +225,7 @@ class MapViewModel(
         searchResults.value = emptyList()
         // Mocking may have started (tile, notification) while the list was open.
         if (mocker.state.isMocking) return
-        updateMarkerPosition(match.latLng, match.label)
+        updateMarkerPosition(match.latLng, match.label, match.photoUrl)
         cameraRequest.value = CameraRequest(match.latLng, animate = true)
     }
 

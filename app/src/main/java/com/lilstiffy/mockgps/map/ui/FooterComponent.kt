@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,11 +26,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.geo.prettyPrint
 import com.lilstiffy.mockgps.core.ui.theme.ButtonGreen
@@ -41,6 +45,8 @@ fun FooterComponent(
     modifier: Modifier = Modifier,
     addressLine: String?,
     latLng: LatLng,
+    /** A photo of the place, shown to the right of the address when there is one. */
+    photoUrl: String? = null,
     isMocking: Boolean,
     isFavorite: Boolean = false,
     onStart: () -> Unit,
@@ -57,52 +63,77 @@ fun FooterComponent(
             modifier = Modifier
                 .padding(16.dp)
         ) {
-            // Location section
-            Row {
-                Icon(
-                    modifier = Modifier
-                        .height(32.dp)
-                        .width(32.dp)
-                        .align(Alignment.CenterVertically),
-                    imageVector = Icons.Filled.Home,
-                    tint = Color.Gray,
-                    contentDescription = "address"
-                )
+            // The address and coordinates, with the place's photo (if any) filling their right side.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(end = if (photoUrl != null) PHOTO_WIDTH + 12.dp else 0.dp)
+                ) {
+                    // Location section
+                    Row {
+                        Icon(
+                            modifier = Modifier
+                                .height(32.dp)
+                                .width(32.dp)
+                                .align(Alignment.CenterVertically),
+                            imageVector = Icons.Filled.Home,
+                            tint = Color.Gray,
+                            contentDescription = "address"
+                        )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                Text(
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .fillMaxWidth(0.85f),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 3,
-                    text = addressLine ?: "\n"
-                )
-            }
+                        Text(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .fillMaxWidth(if (photoUrl != null) 1f else 0.85f),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 3,
+                            text = addressLine ?: "\n"
+                        )
+                    }
 
-            Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-            // Coordinates section
-            Row {
-                Icon(
-                    modifier = Modifier
-                        .height(32.dp)
-                        .width(32.dp)
-                        .align(Alignment.CenterVertically),
-                    imageVector = Icons.Filled.Place,
-                    tint = Color.Red,
-                    contentDescription = "coordinates"
-                )
+                    // Coordinates section
+                    Row {
+                        Icon(
+                            modifier = Modifier
+                                .height(32.dp)
+                                .width(32.dp)
+                                .align(Alignment.CenterVertically),
+                            imageVector = Icons.Filled.Place,
+                            tint = Color.Red,
+                            contentDescription = "coordinates"
+                        )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
 
-                Text(
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    text = latLng.prettyPrint()
-                )
+                        Text(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            text = latLng.prettyPrint()
+                        )
+                    }
+                }
+
+                photoUrl?.let { url ->
+                    // matchParentSize: the text decides the height, the photo only fills it.
+                    Box(modifier = Modifier.matchParentSize()) {
+                        AsyncImage(
+                            model = url,
+                            contentDescription = addressLine,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .width(PHOTO_WIDTH)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                // Shows while the photo loads (or if it can't), instead of a blank gap.
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -178,3 +209,5 @@ fun FooterComponent(
         }
     }
 }
+
+private val PHOTO_WIDTH = 112.dp

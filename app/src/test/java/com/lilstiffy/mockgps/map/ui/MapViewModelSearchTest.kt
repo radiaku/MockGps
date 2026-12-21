@@ -157,6 +157,30 @@ class MapViewModelSearchTest {
     }
 
     @Test
+    fun aPickedPlaceShowsItsPhotoUntilTheMarkerMovesElsewhere() {
+        val withPhoto = two.copy(photoUrl = "https://example.com/p=w800-h450")
+        val vm = viewModel(PlaceSearchResult.Found(listOf(one, withPhoto)))
+        vm.search("cafe") {}
+        vm.pickSearchResult(withPhoto)
+
+        assertEquals(withPhoto.photoUrl, vm.placePhotoUrl.value)
+
+        vm.updateMarkerPosition(LatLng(3.0, 4.0))
+        assertNull(vm.placePhotoUrl.value)
+    }
+
+    @Test
+    fun aSingleMatchShowsItsPhotoAndOneWithoutClearsIt() {
+        val withPhoto = one.copy(photoUrl = "https://example.com/q=w800-h450")
+        val vm = viewModel(PlaceSearchResult.Found(listOf(withPhoto)))
+        vm.search("cafe") {}
+        assertEquals(withPhoto.photoUrl, vm.placePhotoUrl.value)
+
+        vm.pickSearchResult(two)
+        assertNull(vm.placePhotoUrl.value)
+    }
+
+    @Test
     fun dismissingClearsTheResults() {
         val vm = viewModel(PlaceSearchResult.Found(listOf(one, two)))
         vm.search("cafe") {}

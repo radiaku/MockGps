@@ -242,6 +242,7 @@ fun MapScreen(
                 .roundedShadow(16.dp),
             addressLine = mapViewModel.addressLine.value,
             latLng = mapViewModel.markerPosition.value,
+            photoUrl = mapViewModel.placePhotoUrl.value,
             isMocking = isMocking,
             isFavorite = mapViewModel.markerPositionIsFavorite.value,
             onStart = {
