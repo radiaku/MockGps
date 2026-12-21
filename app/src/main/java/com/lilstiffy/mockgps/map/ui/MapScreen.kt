@@ -2,6 +2,12 @@ package com.lilstiffy.mockgps.map.ui
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,7 +64,7 @@ fun MapScreen(
 ) {
     val scope = rememberCoroutineScope()
 
-    var isMocking by remember { mutableStateOf(mapViewModel.isMocking) }
+    val isMocking = mapViewModel.mockState.value.isMocking
     var mockSetupStep by remember { mutableStateOf<MockSetupStep?>(null) }
     val cameraState = rememberMapCameraState()
     var footerHeightPx by remember { mutableStateOf(0) }
@@ -71,7 +77,9 @@ fun MapScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
-        if (granted.values.any { it }) {
+        val locationGranted = granted[ACCESS_FINE_LOCATION] == true ||
+            granted[ACCESS_COARSE_LOCATION] == true
+        if (locationGranted) {
             mapViewModel.startMyLocationUpdates()
             mapViewModel.locateOnStartup()
             if (locateAfterPermission) {
@@ -104,7 +112,13 @@ fun MapScreen(
     }
 
     LaunchedEffect(Unit) {
-        permissionLauncher.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+        val startupPermissions = buildList {
+            add(ACCESS_FINE_LOCATION)
+            add(ACCESS_COARSE_LOCATION)
+            // So the mocking notification is visible.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(POST_NOTIFICATIONS)
+        }
+        permissionLauncher.launch(startupPermissions.toTypedArray())
         mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
     }
 
@@ -237,7 +251,11 @@ fun MapScreen(
                         return@FooterComponent
                     }
                 }
-                isMocking = activity.toggleMocking()
+                activity.toggleMocking()
+                if (mapViewModel.mockState.value.isMocking && mapViewModel.shouldAskToRunInBackground()) {
+                    mapViewModel.askedToRunInBackground()
+                    askToRunInBackground(activity)
+                }
             },
             onFavorite = { mapViewModel.toggleFavoriteForLocation() }
         )
@@ -272,5 +290,22 @@ fun MapScreen(
             )
         }
 
+    }
+}
+
+/** Asks the user to exempt the app from battery optimisation, so the system doesn't stop mocking. */
+private fun askToRunInBackground(activity: MainActivity) {
+    val request = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${activity.packageName}")
+    )
+    try {
+        activity.startActivity(request)
+    } catch (e: ActivityNotFoundException) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            // This device has no such screen; mocking still works, only less reliably in the background.
+        }
     }
 }

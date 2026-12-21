@@ -2,8 +2,10 @@ package com.lilstiffy.mockgps.map.ui
 
 import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.haptics.Haptics
+import com.lilstiffy.mockgps.mocking.domain.BackgroundRunSetup
 import com.lilstiffy.mockgps.mocking.domain.LocationMocker
 import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
+import com.lilstiffy.mockgps.mocking.domain.MockState
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.GeoBounds
 import com.lilstiffy.mockgps.places.domain.GeocodeResult
@@ -15,6 +17,7 @@ import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,9 +55,43 @@ class MapViewModelMyLocationTest {
         fun report(latLng: LatLng) = listener!!.invoke(latLng)
     }
 
-    private class FakeMocker(override var isMocking: Boolean = false) : LocationMocker {
-        override fun setTarget(latLng: LatLng) = Unit
+    private class FakeMocker(isMocking: Boolean = false) : LocationMocker {
+        override var state = MockState(isMocking, null)
+            private set
+        val listeners = mutableListOf<(MockState) -> Unit>()
+        val targets = mutableListOf<LatLng>()
+        var isMocking: Boolean
+            get() = state.isMocking
+            set(value) {
+                state = state.copy(isMocking = value)
+            }
+
+        override fun setTarget(latLng: LatLng) {
+            targets.add(latLng)
+        }
+
         override fun toggle() = Unit
+        override fun addListener(listener: (MockState) -> Unit) {
+            listeners.add(listener)
+        }
+
+        override fun removeListener(listener: (MockState) -> Unit) {
+            listeners.remove(listener)
+        }
+
+        /** Changes the state the way the service does, e.g. a Stop from the notification. */
+        fun fire(newState: MockState) {
+            state = newState
+            listeners.toList().forEach { it(newState) }
+        }
+    }
+
+    private class FakeBackgroundRun(var ask: Boolean = true) : BackgroundRunSetup {
+        var marked = 0
+        override fun shouldAsk() = ask
+        override fun markAsked() {
+            marked++
+        }
     }
 
     private class FakeGeocoder : PlaceGeocoder {
@@ -83,6 +120,7 @@ class MapViewModelMyLocationTest {
     private val finder = FakeFinder()
     private val mocker = FakeMocker()
     private val updates = FakeUpdates()
+    private val backgroundRun = FakeBackgroundRun()
 
     private fun viewModel(): MapViewModel {
         val geocoder = FakeGeocoder()
@@ -98,6 +136,7 @@ class MapViewModelMyLocationTest {
             mockLocationSetup = FakeSetup(),
             myLocation = finder,
             myLocationUpdates = updates,
+            backgroundRunSetup = backgroundRun,
         )
     }
 
@@ -269,5 +308,71 @@ class MapViewModelMyLocationTest {
         finder.complete(MyLocationResult.Found(real))
 
         assertEquals(real, vm.myLocationDot.value)
+    }
+
+    @Test
+    fun aResumedSessionMovesTheMarkerWithoutChangingTheTarget() {
+        val vm = viewModel()
+        val resumed = LatLng(10.0, 20.0)
+        val targetsBefore = mocker.targets.size
+        mocker.fire(MockState(isMocking = true, target = resumed))
+
+        assertEquals(resumed, vm.markerPosition.value)
+        assertEquals(targetsBefore, mocker.targets.size)
+        assertEquals(CameraRequest(resumed, animate = false), vm.cameraRequest.value)
+    }
+
+    @Test
+    fun mockStateFollowsStartAndStopFromElsewhere() {
+        val vm = viewModel()
+        assertFalse(vm.mockState.value.isMocking)
+
+        mocker.fire(MockState(isMocking = true, target = start))
+        assertTrue(vm.mockState.value.isMocking)
+        assertTrue(vm.isMocking)
+
+        mocker.fire(MockState(isMocking = false, target = start))
+        assertFalse(vm.mockState.value.isMocking)
+    }
+
+    @Test
+    fun aStopDoesNotMoveTheMarker() {
+        val vm = viewModel()
+        mocker.fire(MockState(isMocking = false, target = LatLng(10.0, 20.0)))
+
+        assertEquals(start, vm.markerPosition.value)
+    }
+
+    @Test
+    fun aResumedSessionDropsAPendingStartupFix() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        val resumed = LatLng(10.0, 20.0)
+        mocker.fire(MockState(isMocking = true, target = resumed))
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(resumed, vm.markerPosition.value)
+    }
+
+    @Test
+    fun aSessionAlreadyRunningAtStartShowsItsPoint() {
+        val running = LatLng(10.0, 20.0)
+        mocker.fire(MockState(isMocking = true, target = running))
+        val vm = viewModel()
+
+        assertEquals(running, vm.markerPosition.value)
+        assertTrue(vm.mockState.value.isMocking)
+        assertEquals(CameraRequest(running, animate = false), vm.cameraRequest.value)
+    }
+
+    @Test
+    fun theBackgroundQuestionDelegates() {
+        val vm = viewModel()
+        assertTrue(vm.shouldAskToRunInBackground())
+        backgroundRun.ask = false
+        assertFalse(vm.shouldAskToRunInBackground())
+
+        vm.askedToRunInBackground()
+        assertEquals(1, backgroundRun.marked)
     }
 }

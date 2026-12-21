@@ -10,9 +10,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.lilstiffy.mockgps.MockGpsApp
 import com.lilstiffy.mockgps.core.geo.LatLng
 import com.lilstiffy.mockgps.core.haptics.Haptics
+import com.lilstiffy.mockgps.mocking.domain.BackgroundRunSetup
 import com.lilstiffy.mockgps.mocking.domain.LocationMocker
 import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
 import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
+import com.lilstiffy.mockgps.mocking.domain.MockState
 import com.lilstiffy.mockgps.mocking.domain.missingStep
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.GeocodeResult
@@ -37,6 +39,7 @@ class MapViewModel(
     private val mockLocationSetup: MockLocationSetup,
     private val myLocation: MyLocationFinder,
     private val myLocationUpdates: MyLocationUpdates,
+    private val backgroundRunSetup: BackgroundRunSetup,
 ) : ViewModel() {
     var markerPosition: MutableState<LatLng> = mutableStateOf(history.latest())
         private set
@@ -45,22 +48,36 @@ class MapViewModel(
 
     var markerPositionIsFavorite: MutableState<Boolean> = mutableStateOf(false)
 
-    init {
-        // Until the user picks a point, mock the marker the screen opens on.
-        mocker.setTarget(markerPosition.value)
+    /** Whether mocking is on and its point. Follows stops and resumes the screen didn't ask for. */
+    var mockState: MutableState<MockState> = mutableStateOf(mocker.state)
+        private set
+
+    private val mockListener: (MockState) -> Unit = { state ->
+        mockState.value = state
+        val target = state.target
+        // A session resumed by the service keeps its point; show it without changing the target.
+        if (state.isMocking && target != null && target != markerPosition.value) {
+            showMarker(target)
+            cameraRequest.value = CameraRequest(target, animate = false)
+        }
     }
 
     /** True while the phone is being fed the marker as its location. */
-    val isMocking: Boolean get() = mocker.isMocking
+    val isMocking: Boolean get() = mocker.state.isMocking
 
     /** Counts marker moves, so a slow location fix can tell the marker was moved meanwhile. */
     private var markerMoves = 0
     private var startupLocateDone = false
 
     fun updateMarkerPosition(latLng: LatLng) {
+        showMarker(latLng)
+        mocker.setTarget(latLng)
+    }
+
+    /** Shows [latLng] as the marker, without telling the mocker. */
+    private fun showMarker(latLng: LatLng) {
         markerMoves++
         markerPosition.value = latLng
-        mocker.setTarget(latLng)
 
         geocoder.addressLine(latLng) { foundAddressLine ->
             addressLine.value = foundAddressLine
@@ -83,6 +100,7 @@ class MapViewModel(
     }
 
     override fun onCleared() {
+        mocker.removeListener(mockListener)
         myLocationUpdates.stop()
     }
 
@@ -102,18 +120,27 @@ class MapViewModel(
         cameraRequest.value = null
     }
 
+    // After every property the listener touches (cameraRequest included): Kotlin initialises
+    // properties in declaration order, and the listener runs here at once.
+    init {
+        // Until the user picks a point, mock the marker the screen opens on.
+        mocker.setTarget(markerPosition.value)
+        mocker.addListener(mockListener)
+        mockListener(mocker.state)
+    }
+
     /**
      * Opens the map at the real location, at most once. Does nothing while mocking, and never
      * overrides a point the user picked while the fix was pending. Stays silent when it fails.
      */
     fun locateOnStartup() {
-        if (startupLocateDone || mocker.isMocking) return
+        if (startupLocateDone || mocker.state.isMocking) return
         val movesAtRequest = markerMoves
         myLocation.find { result ->
             if (result == MyLocationResult.NoPermission) return@find
             startupLocateDone = true
             if (result is MyLocationResult.Found) myLocationDot.value = result.latLng
-            if (result is MyLocationResult.Found && markerMoves == movesAtRequest && !mocker.isMocking) {
+            if (result is MyLocationResult.Found && markerMoves == movesAtRequest && !mocker.state.isMocking) {
                 updateMarkerPosition(result.latLng)
                 cameraRequest.value = CameraRequest(result.latLng, animate = false)
             }
@@ -122,10 +149,10 @@ class MapViewModel(
 
     /** Moves the marker and camera to the real location; does nothing while mocking. */
     fun goToMyLocation(onNeedPermission: () -> Unit) {
-        if (mocker.isMocking) return
+        if (mocker.state.isMocking) return
         myLocation.find { result ->
             when (result) {
-                is MyLocationResult.Found -> if (!mocker.isMocking) {
+                is MyLocationResult.Found -> if (!mocker.state.isMocking) {
                     myLocationDot.value = result.latLng
                     updateMarkerPosition(result.latLng)
                     cameraRequest.value = CameraRequest(result.latLng, animate = true)
@@ -168,6 +195,11 @@ class MapViewModel(
     /** The setting the user still has to turn on before Start can work, or null when ready. */
     fun missingMockSetupStep(): MockSetupStep? = mockLocationSetup.missingStep()
 
+    /** True when Start should offer to exempt the app from battery optimisation (asked once ever). */
+    fun shouldAskToRunInBackground(): Boolean = backgroundRunSetup.shouldAsk()
+
+    fun askedToRunInBackground() = backgroundRunSetup.markAsked()
+
     fun favoriteEntries(): List<LocationEntry> = favorites.all()
 
     fun toggleFavoriteForLocation() {
@@ -202,6 +234,7 @@ class MapViewModel(
                     mockLocationSetup = container.mockLocationSetup,
                     myLocation = container.myLocation,
                     myLocationUpdates = container.myLocationUpdates,
+                    backgroundRunSetup = container.backgroundRunSetup,
                 )
             }
         }

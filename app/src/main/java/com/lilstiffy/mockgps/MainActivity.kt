@@ -39,25 +39,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun toggleMocking(): Boolean {
+    /** Starts or stops mocking; the screen follows through the mocker's state. */
+    fun toggleMocking() {
         if (isBound && LocationPermissions.hasPermission(this)) {
             val mocker = container.mocker
             mocker.toggle()
-            if (mocker.isMocking) {
+            if (mocker.state.isMocking) {
                 Toast.makeText(this, "Mocking location...", Toast.LENGTH_SHORT).show()
-                container.haptics.vibrate()
-                return true
             } else {
                 Toast.makeText(this, "Stopped mocking location...", Toast.LENGTH_SHORT).show()
-                container.haptics.vibrate()
-                return false
             }
+            container.haptics.vibrate()
         } else if (!isBound && LocationPermissions.hasPermission(this))
             Toast.makeText(this, "Service not bound", Toast.LENGTH_SHORT).show()
         else
             Toast.makeText(this, "No Location permission", Toast.LENGTH_SHORT).show()
-
-        return false
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

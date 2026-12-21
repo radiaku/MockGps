@@ -1,0 +1,37 @@
+package com.lilstiffy.mockgps.mocking.data
+
+import com.lilstiffy.mockgps.core.geo.LatLng
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class MockingNotificationTextTest {
+
+    @Test
+    fun aLeadingPlusCodeIsDropped() {
+        assertEquals(
+            "Mekar Jaya, Sukmajaya, Depok City",
+            placeTitle("HRXR+5F5, Mekar Jaya, Sukmajaya, Depok City")
+        )
+    }
+
+    @Test
+    fun aStreetAddressIsKeptAsItIs() {
+        assertEquals(
+            "Jl. Margonda Raya No.1, Depok",
+            placeTitle("Jl. Margonda Raya No.1, Depok")
+        )
+    }
+
+    @Test
+    fun noAddressMeansNoTitle() {
+        assertNull(placeTitle(null))
+        assertNull(placeTitle("  "))
+        assertNull(placeTitle("HRXR+5F5, "))
+    }
+
+    @Test
+    fun coordinatesHaveFiveDecimalsWhateverTheLocale() {
+        assertEquals("-6.40015, 106.84111", coordinatesText(LatLng(-6.4001524, 106.8411112)))
+    }
+}
