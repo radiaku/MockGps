@@ -120,7 +120,7 @@ fun MapScreen(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(POST_NOTIFICATIONS)
         }
         permissionLauncher.launch(startupPermissions.toTypedArray())
-        mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
+        mapViewModel.showStartPoint()
     }
 
     LaunchedEffect(mapViewModel.message.value) {

@@ -73,6 +73,18 @@ class MapViewModel(
     /** Counts marker moves, so a slow location fix can tell the marker was moved meanwhile. */
     private var markerMoves = 0
     private var startupLocateDone = false
+    private var startPointShown = false
+
+    /**
+     * Looks up the address of the point the screen opens on. Once per view model: the screen
+     * calls it on every (re)creation, such as a theme change or rotation, and a second call
+     * would swap a picked place's name and photo for a looked-up street.
+     */
+    fun showStartPoint() {
+        if (startPointShown) return
+        startPointShown = true
+        updateMarkerPosition(markerPosition.value)
+    }
 
     /**
      * Moves the marker to [latLng]; a [knownAddress] is shown as is instead of looking one up.

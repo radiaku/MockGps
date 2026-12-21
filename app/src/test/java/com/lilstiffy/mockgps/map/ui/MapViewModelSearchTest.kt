@@ -170,6 +170,22 @@ class MapViewModelSearchTest {
     }
 
     @Test
+    fun aRecreatedScreenKeepsThePickedPlace() {
+        val withPhoto = two.copy(photoUrl = "https://example.com/p=w800-h450")
+        val vm = viewModel(PlaceSearchResult.Found(listOf(one, withPhoto)))
+        vm.showStartPoint()
+        vm.search("cafe") {}
+        vm.pickSearchResult(withPhoto)
+        val callsBefore = geocoder.addressLineCalls
+
+        vm.showStartPoint() // the screen was recreated (theme change, rotation)
+
+        assertEquals(withPhoto.photoUrl, vm.placePhotoUrl.value)
+        assertEquals("Cafe Two", vm.addressLine.value)
+        assertEquals(callsBefore, geocoder.addressLineCalls)
+    }
+
+    @Test
     fun aSingleMatchShowsItsPhotoAndOneWithoutClearsIt() {
         val withPhoto = one.copy(photoUrl = "https://example.com/q=w800-h450")
         val vm = viewModel(PlaceSearchResult.Found(listOf(withPhoto)))
