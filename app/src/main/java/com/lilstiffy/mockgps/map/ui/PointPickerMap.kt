@@ -1,5 +1,6 @@
 package com.lilstiffy.mockgps.map.ui
 
+import android.content.Context
 import android.view.Gravity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -95,7 +96,7 @@ fun PointPickerMap(
         MapLibre.getInstance(context.applicationContext)
         MapView(context)
     }
-    val holder = remember { MapHolder() }
+    val holder = remember { MapHolder(context.applicationContext) }
 
     DisposableEffect(mapView, lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -154,7 +155,7 @@ fun PointPickerMap(
 }
 
 /** Owns the map's style and marker layer, and reapplies them when the theme or marker changes. */
-private class MapHolder {
+private class MapHolder(private val context: Context) {
     var map: MapLibreMap? = null
     private var styleDark: Boolean? = null
     private var style: Style? = null
@@ -178,6 +179,7 @@ private class MapHolder {
                 if (styleDark != dark) return@setStyle
                 style = loaded
                 loaded.applyPalette(if (dark) MapPalette.Dark else MapPalette.Light)
+                loaded.applyPoiIcons(context, dark)
                 loaded.addSource(GeoJsonSource(MARKER_SOURCE_ID, (latestMarker ?: marker).toFeature()))
                 loaded.addLayer(
                     CircleLayer(MARKER_LAYER_ID, MARKER_SOURCE_ID).withProperties(
