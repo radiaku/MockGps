@@ -15,11 +15,13 @@ import com.lilstiffy.mockgps.mocking.domain.MockProblem
 /**
  * The ongoing notification shown while mocking: the place name first, the coordinates under
  * it (the whole address when expanded), a tap opens the app and a Stop action sends
- * [stopAction] to the service.
+ * [stopAction] to the service. Swiping it away sends [showAgainAction]: from Android 14 users
+ * can dismiss even an ongoing foreground-service notification, and the service puts it back.
  */
 internal class MockingNotification(
     private val service: Service,
     private val stopAction: String,
+    private val showAgainAction: String,
 ) {
     /**
      * Builds the notification for [target]; [addressLine] is null until the place name is known.
@@ -35,6 +37,9 @@ internal class MockingNotification(
         val stop = PendingIntent.getService(
             service, 1, Intent(service, service::class.java).setAction(stopAction), flags
         )
+        val showAgain = PendingIntent.getService(
+            service, 2, Intent(service, service::class.java).setAction(showAgainAction), flags
+        )
 
         if (problem != null) {
             // Tapping opens the app, where the footer has a Fix button for the setup problems.
@@ -47,6 +52,7 @@ internal class MockingNotification(
                 .setOnlyAlertOnce(true)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentIntent(openApp)
+                .setDeleteIntent(showAgain)
                 .addAction(0, "Stop", stop)
                 .build()
         }
@@ -72,6 +78,7 @@ internal class MockingNotification(
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(openApp)
+            .setDeleteIntent(showAgain)
             .addAction(0, "Stop", stop)
             .build()
     }

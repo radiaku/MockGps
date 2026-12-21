@@ -45,6 +45,7 @@ class MockLocationService : Service() {
         private const val NANOS_PER_MILLI = 1_000_000L
         private const val ACTION_STOP = "com.lilstiffy.mockgps.action.STOP_MOCKING"
         private const val ACTION_RESUME = "com.lilstiffy.mockgps.action.RESUME_MOCKING"
+        private const val ACTION_SHOW_NOTIFICATION = "com.lilstiffy.mockgps.action.SHOW_NOTIFICATION"
         private const val NOTIFICATION_ID = 1
 
         // Pushing often keeps the fake fix fresh; while stuck there is no point hammering the system.
@@ -86,7 +87,9 @@ class MockLocationService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
-    private val notification by lazy { MockingNotification(this, ACTION_STOP) }
+    private val notification by lazy {
+        MockingNotification(this, ACTION_STOP, ACTION_SHOW_NOTIFICATION)
+    }
 
     private val locationManager by lazy {
         getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -105,6 +108,11 @@ class MockLocationService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopMockingLocation()
+        } else if (intent?.action == ACTION_SHOW_NOTIFICATION) {
+            // The user swiped the notification away (Android 14+ allows it even for an ongoing
+            // foreground service). While mocking, put it straight back: it is the sign that the
+            // location is fake, and the way to stop and to get back to the app.
+            if (isMocking) latLng?.let { postNotification(it) }
         } else if (!isMocking) {
             // A null intent is a restart by the system; either way, pick up a session still running.
             container.mockSessionStore.activeTarget()?.let {
