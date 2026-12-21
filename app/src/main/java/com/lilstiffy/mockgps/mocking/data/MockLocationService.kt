@@ -23,10 +23,14 @@ import androidx.core.content.ContextCompat
 import com.lilstiffy.mockgps.AppContainer
 import com.lilstiffy.mockgps.MockGpsApp
 import com.lilstiffy.mockgps.core.geo.LatLng
+import com.lilstiffy.mockgps.mocking.domain.MockProblem
 import com.lilstiffy.mockgps.mocking.domain.MockState
+import com.lilstiffy.mockgps.mocking.domain.ObservedFix
+import com.lilstiffy.mockgps.mocking.domain.mockProblem
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -38,8 +42,16 @@ class MockLocationService : Service() {
 
     companion object {
         const val TAG = "MockLocationService"
+        private const val NANOS_PER_MILLI = 1_000_000L
         private const val ACTION_STOP = "com.lilstiffy.mockgps.action.STOP_MOCKING"
         private const val NOTIFICATION_ID = 1
+
+        // Pushing often keeps the fake fix fresh; while stuck there is no point hammering the system.
+        private const val PUSH_INTERVAL_MS = 200L
+        private const val STUCK_INTERVAL_MS = 2_000L
+
+        // The permission check is a call into the system, so once per second is plenty.
+        private const val SETUP_CHECK_INTERVAL_MS = 1_000L
     }
 
     @Volatile
@@ -49,7 +61,14 @@ class MockLocationService : Service() {
     /** The point to report. Null until a target is set; mocking won't start without one. */
     var latLng: LatLng? = null
 
-    /** Called on the main thread when mocking starts, stops or resumes. */
+    /** Why the running session isn't reaching the phone, or null when it is. */
+    @Volatile
+    private var problem: MockProblem? = null
+
+    /** The place name for the notification, once the address lookup is back. */
+    private var placeName: String? = null
+
+    /** Called on the main thread when mocking starts, stops, resumes or its problem changes. */
     var onStateChanged: ((MockState) -> Unit)? = null
 
     private var wakeLock: PowerManager.WakeLock? = null
@@ -88,12 +107,13 @@ class MockLocationService : Service() {
     override fun onDestroy() {
         // The system tore us down, the user didn't stop: keep the saved session for a resume.
         isMocking = false
+        problem = null
         releaseWakeLock()
         super.onDestroy()
         Log.d(TAG, "Service destroyed")
     }
 
-    fun currentState() = MockState(isMocking, latLng)
+    fun currentState() = MockState(isMocking, latLng, problem)
 
     fun toggleMocking() {
         if (isMocking) stopMockingLocation() else startMockingLocation()
@@ -113,6 +133,8 @@ class MockLocationService : Service() {
 
         if (isMocking) return
         isMocking = true
+        problem = null
+        placeName = null
         acquireWakeLock()
         if (!enterForeground(target)) {
             // Can't be kept alive in the background, so don't pretend to: stop.
@@ -148,6 +170,7 @@ class MockLocationService : Service() {
         container.mockSessionStore.clear()
         if (!isMocking) return
         isMocking = false
+        problem = null
         releaseWakeLock()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         Log.d(TAG, "Mock location stopped")
@@ -201,94 +224,167 @@ class MockLocationService : Service() {
         }
     }
 
-    /** Puts the place name at the top of the notification once the address lookup is back. */
+    /** Updates the notification: the place name once the address lookup is back, or a problem. */
     private fun showPlaceName(target: LatLng, addressLine: String?) {
         if (!isMocking || latLng != target || addressLine == null) return
+        placeName = addressLine
+        postNotification(target)
+    }
+
+    private fun postNotification(target: LatLng) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
         NotificationManagerCompat.from(this)
-            .notify(NOTIFICATION_ID, notification.build(target, addressLine))
+            .notify(NOTIFICATION_ID, notification.build(target, placeName, problem))
     }
 
+    /** Adds the fake GPS provider and turns it on; false when Android refuses. */
     private fun addTestProvider(): Boolean {
-        var successfullyAdded: Boolean
-
-        val providerName = LocationManager.GPS_PROVIDER
-        val requiresNetwork = true
-        val requiresSatellite = false
-        val requiresCell = false
-        val hasMonetaryCost = false
-        val supportsAltitude = false
-        val supportsSpeed = false
-        val supportsBearing = false
-        val powerRequirement = ProviderProperties.POWER_USAGE_HIGH
-        val accuracy = ProviderProperties.ACCURACY_FINE
-
         try {
             locationManager.addTestProvider(
-                providerName,
-                requiresNetwork,
-                requiresSatellite,
-                requiresCell,
-                hasMonetaryCost,
-                supportsAltitude,
-                supportsSpeed,
-                supportsBearing,
-                powerRequirement,
-                accuracy
+                LocationManager.GPS_PROVIDER,
+                true, // requiresNetwork
+                false, // requiresSatellite
+                false, // requiresCell
+                false, // hasMonetaryCost
+                false, // supportsAltitude
+                false, // supportsSpeed
+                false, // supportsBearing
+                ProviderProperties.POWER_USAGE_HIGH,
+                ProviderProperties.ACCURACY_FINE
             )
-            successfullyAdded = true
-            return successfullyAdded
-        } catch (se: SecurityException) {
-            val ctx = applicationContext
-            GlobalScope.launch(Dispatchers.Main) {
-                Toast.makeText(
-                    ctx,
-                    "Mock location failed, you must set this app as your selected mock locations app.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-            successfullyAdded = false
-            return successfullyAdded
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't add the test provider", e)
+            return false
+        } catch (e: IllegalArgumentException) {
+            // Already there (another app's, or ours from before): use it.
+        }
+        return try {
+            locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            true
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't enable the test provider", e)
+            false
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't enable the test provider", e)
+            false
         }
     }
 
+    /**
+     * Pushes the point to the fake GPS provider until mocking stops. Nothing in here may throw:
+     * the provider is shared with every other mocking app, which can remove it at any time, and
+     * Android drops our pushes without a word once we're no longer the mock location app. So the
+     * loop watches for both, reports a [MockProblem] and keeps retrying until it works again.
+     */
     private suspend fun mockLocation() {
-        val providerAdded = addTestProvider()
-        if (!providerAdded)
-            return
-
-        locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        var providerReady = false
+        var lastPushMillis = SystemClock.elapsedRealtime()
+        var lastSetupCheck = 0L
+        var setupProblem: MockProblem? = null
+        var lastProblem: MockProblem? = null
 
         while (isMocking) {
             val target = latLng ?: break
-            val mockLocation = Location(LocationManager.GPS_PROVIDER).apply {
-                // Set your mock coordinates here
-                latitude = target.latitude
-                longitude = target.longitude
-                altitude = 12.5
-                time = System.currentTimeMillis()
-                accuracy = 2f
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+
+            val now = SystemClock.elapsedRealtime()
+            if (lastSetupCheck == 0L || now - lastSetupCheck >= SETUP_CHECK_INTERVAL_MS) {
+                lastSetupCheck = now
+                val setup = container.mockLocationSetup
+                setupProblem = mockProblem(
+                    isDeveloperOptionsOn = setup.isDeveloperOptionsEnabled(),
+                    isSelectedMockApp = setup.isSelectedMockLocationApp(),
+                    lastFix = null,
+                    ourLastPushMillis = lastPushMillis,
+                    target = target,
+                )
+                // Back from a lost permission: the provider may be gone, so add it again.
+                if (setupProblem != null) providerReady = false
             }
 
-            locationManager.setTestProviderLocation(
-                LocationManager.GPS_PROVIDER,
-                mockLocation
-            )
-            // Sleep for a duration to simulate location update frequency
-            kotlinx.coroutines.delay(200L)
+            var current = setupProblem
+            if (current == null) {
+                if (!providerReady) providerReady = addTestProvider()
+                if (providerReady) {
+                    current = otherAppProblem(target, lastPushMillis)
+                    lastPushMillis = push(target) ?: run {
+                        // Provider removed behind our back, or permission just lost: re-check both.
+                        providerReady = false
+                        lastSetupCheck = 0L
+                        lastPushMillis
+                    }
+                }
+            }
+
+            lastProblem = current
+            reportProblem(current)
+            delay(if (current != null || !providerReady) STUCK_INTERVAL_MS else PUSH_INTERVAL_MS)
         }
 
-        removeTestProvider()
+        removeTestProvider(otherAppIsMocking = lastProblem == MockProblem.OTHER_APP_MOCKING)
+    }
+
+    /** Pushes [target] as the GPS fix; returns when it was pushed (elapsed clock), or null if refused. */
+    private fun push(target: LatLng): Long? {
+        val fix = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = target.latitude
+            longitude = target.longitude
+            altitude = 12.5
+            time = System.currentTimeMillis()
+            accuracy = 2f
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        return try {
+            locationManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, fix)
+            fix.elapsedRealtimeNanos / NANOS_PER_MILLI
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't push the location", e)
+            null
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't push the location", e)
+            null
+        }
+    }
+
+    /** [MockProblem.OTHER_APP_MOCKING] when the phone's latest fix is another app's, else null. */
+    private fun otherAppProblem(target: LatLng, ourLastPushMillis: Long): MockProblem? {
+        val last = try {
+            locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+        } catch (e: SecurityException) {
+            null
+        } ?: return null
+        return mockProblem(
+            isDeveloperOptionsOn = true,
+            isSelectedMockApp = true,
+            lastFix = ObservedFix(
+                LatLng(last.latitude, last.longitude),
+                last.elapsedRealtimeNanos / NANOS_PER_MILLI
+            ),
+            ourLastPushMillis = ourLastPushMillis,
+            target = target,
+        )
+    }
+
+    /** Remembers [newProblem] and, when it changed, tells the notification and listeners on the main thread. */
+    @OptIn(DelicateCoroutinesApi::class)
+    private fun reportProblem(newProblem: MockProblem?) {
+        if (newProblem == problem) return
+        problem = newProblem
+        GlobalScope.launch(Dispatchers.Main) {
+            if (!isMocking) return@launch
+            latLng?.let { postNotification(it) }
+            onStateChanged?.invoke(currentState())
+        }
     }
 
     /** Without this GPS keeps reporting the last fake point after mocking stops. */
-    private fun removeTestProvider() {
+    private fun removeTestProvider(otherAppIsMocking: Boolean) {
         // A new session may have started (and added the provider again) as this loop ended.
         if (isMocking) return
+        // The provider is system-wide: removing it would end the other app's session too.
+        if (otherAppIsMocking) return
         try {
             locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, false)
         } catch (e: SecurityException) {

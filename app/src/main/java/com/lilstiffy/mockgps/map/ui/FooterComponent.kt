@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,10 @@ import com.lilstiffy.mockgps.core.geo.prettyPrint
 import com.lilstiffy.mockgps.core.ui.theme.ButtonGreen
 import com.lilstiffy.mockgps.core.ui.theme.ButtonRed
 import com.lilstiffy.mockgps.core.ui.theme.Gold
+import com.lilstiffy.mockgps.mocking.domain.MockProblem
+import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
+import com.lilstiffy.mockgps.mocking.domain.reason
+import com.lilstiffy.mockgps.mocking.domain.setupStep
 
 @Composable
 fun FooterComponent(
@@ -49,6 +54,9 @@ fun FooterComponent(
     photoUrl: String? = null,
     isMocking: Boolean,
     isFavorite: Boolean = false,
+    /** Why a running session isn't reaching the phone's location; shown as a warning. */
+    problem: MockProblem? = null,
+    onFixProblem: (MockSetupStep) -> Unit = {},
     onStart: () -> Unit,
     onFavorite: () -> Unit,
 ) {
@@ -63,6 +71,11 @@ fun FooterComponent(
             modifier = Modifier
                 .padding(16.dp)
         ) {
+            problem?.let {
+                ProblemWarning(it, onFixProblem)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             // The address and coordinates, with the place's photo (if any) filling their right side.
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -206,6 +219,23 @@ fun FooterComponent(
                 }
             }
 
+        }
+    }
+}
+
+/** An error-coloured line saying the location isn't being faked, with a Fix button when the user can fix it. */
+@Composable
+private fun ProblemWarning(problem: MockProblem, onFix: (MockSetupStep) -> Unit) {
+    val step = problem.setupStep()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            text = "Location isn't being faked: ${problem.reason()}"
+        )
+        if (step != null) {
+            TextButton(onClick = { onFix(step) }) { Text("Fix") }
         }
     }
 }

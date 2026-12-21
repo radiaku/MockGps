@@ -1,6 +1,9 @@
 package com.lilstiffy.mockgps.mocking.data
 
 import com.lilstiffy.mockgps.core.geo.LatLng
+import com.lilstiffy.mockgps.mocking.domain.MockProblem
+import com.lilstiffy.mockgps.mocking.domain.reason
+import com.lilstiffy.mockgps.mocking.domain.setupStep
 import java.util.Locale
 
 // A short Plus Code ("HRXR+5F5, ") that some geocoders put before the street or area name.
@@ -13,3 +16,9 @@ internal fun placeTitle(addressLine: String?): String? =
 /** The point as "lat, lng" with five decimals (about a metre), so it fits on one line. */
 internal fun coordinatesText(target: LatLng): String =
     String.format(Locale.US, "%.5f, %.5f", target.latitude, target.longitude)
+
+internal const val PROBLEM_TITLE = "Location isn't being faked"
+
+/** The notification text for [problem]; the fixable ones end with a hint to tap. */
+internal fun problemNotificationText(problem: MockProblem): String =
+    if (problem.setupStep() != null) "${problem.reason()} Tap to fix." else problem.reason()

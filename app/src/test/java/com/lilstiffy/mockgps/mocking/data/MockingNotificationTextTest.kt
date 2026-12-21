@@ -1,6 +1,7 @@
 package com.lilstiffy.mockgps.mocking.data
 
 import com.lilstiffy.mockgps.core.geo.LatLng
+import com.lilstiffy.mockgps.mocking.domain.MockProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,5 +34,25 @@ class MockingNotificationTextTest {
     @Test
     fun coordinatesHaveFiveDecimalsWhateverTheLocale() {
         assertEquals("-6.40015, 106.84111", coordinatesText(LatLng(-6.4001524, 106.8411112)))
+    }
+
+    @Test
+    fun aSetupProblemTellsTheUserToTap() {
+        assertEquals(
+            "MockGps isn't the mock location app any more. Tap to fix.",
+            problemNotificationText(MockProblem.NOT_MOCK_LOCATION_APP)
+        )
+        assertEquals(
+            "Developer options are off. Tap to fix.",
+            problemNotificationText(MockProblem.DEVELOPER_OPTIONS_OFF)
+        )
+    }
+
+    @Test
+    fun anotherAppsFakeHasNothingToTap() {
+        assertEquals(
+            "Another app is faking a different location.",
+            problemNotificationText(MockProblem.OTHER_APP_MOCKING)
+        )
     }
 }

@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
 import com.lilstiffy.mockgps.core.geo.LatLng
+import com.lilstiffy.mockgps.mocking.domain.MockProblem
 
 /**
  * The ongoing notification shown while mocking: the place name first, the coordinates under
@@ -20,8 +21,11 @@ internal class MockingNotification(
     private val service: Service,
     private val stopAction: String,
 ) {
-    /** Builds the notification for [target]; [addressLine] is null until the place name is known. */
-    fun build(target: LatLng, addressLine: String?): Notification {
+    /**
+     * Builds the notification for [target]; [addressLine] is null until the place name is known.
+     * A [problem] replaces the usual text, so the user sees at once that nothing is being faked.
+     */
+    fun build(target: LatLng, addressLine: String?, problem: MockProblem? = null): Notification {
         createChannel()
 
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -31,6 +35,21 @@ internal class MockingNotification(
         val stop = PendingIntent.getService(
             service, 1, Intent(service, service::class.java).setAction(stopAction), flags
         )
+
+        if (problem != null) {
+            // Tapping opens the app, where the footer has a Fix button for the setup problems.
+            return NotificationCompat.Builder(service, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_my_location)
+                .setContentTitle(PROBLEM_TITLE)
+                .setContentText(problemNotificationText(problem))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(problemNotificationText(problem)))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .setContentIntent(openApp)
+                .addAction(0, "Stop", stop)
+                .build()
+        }
 
         val name = placeTitle(addressLine)
         val coordinates = coordinatesText(target)

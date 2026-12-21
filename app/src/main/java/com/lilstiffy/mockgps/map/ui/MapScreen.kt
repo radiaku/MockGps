@@ -245,6 +245,8 @@ fun MapScreen(
             photoUrl = mapViewModel.placePhotoUrl.value,
             isMocking = isMocking,
             isFavorite = mapViewModel.markerPositionIsFavorite.value,
+            problem = mapViewModel.mockState.value.problem,
+            onFixProblem = { mockSetupStep = it },
             onStart = {
                 if (!isMocking) {
                     val missingStep = mapViewModel.missingMockSetupStep()
