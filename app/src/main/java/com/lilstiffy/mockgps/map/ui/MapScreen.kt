@@ -54,6 +54,7 @@ import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
 import com.lilstiffy.mockgps.mocking.ui.MockSetupDialog
 import com.lilstiffy.mockgps.places.ui.FavoritesListComponent
 import com.lilstiffy.mockgps.places.ui.SearchComponent
+import com.lilstiffy.mockgps.places.ui.SearchResultsSheet
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -259,6 +260,15 @@ fun MapScreen(
             },
             onFavorite = { mapViewModel.toggleFavoriteForLocation() }
         )
+
+        if (mapViewModel.searchResults.value.isNotEmpty()) {
+            SearchResultsSheet(
+                term = mapViewModel.searchTerm.value,
+                matches = mapViewModel.searchResults.value,
+                onDismissRequest = { mapViewModel.searchResultsDismissed() },
+                onPick = { mapViewModel.pickSearchResult(it) },
+            )
+        }
 
         mockSetupStep?.let { MockSetupDialog(step = it, onDismiss = { mockSetupStep = null }) }
 

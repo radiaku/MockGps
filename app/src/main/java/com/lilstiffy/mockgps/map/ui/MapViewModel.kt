@@ -17,14 +17,15 @@ import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
 import com.lilstiffy.mockgps.mocking.domain.MockState
 import com.lilstiffy.mockgps.mocking.domain.missingStep
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
-import com.lilstiffy.mockgps.places.domain.GeocodeResult
 import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.MyLocationFinder
 import com.lilstiffy.mockgps.places.domain.MyLocationResult
 import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
+import com.lilstiffy.mockgps.places.domain.PlaceMatch
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
+import com.lilstiffy.mockgps.places.domain.PlaceSearchResult
 
 /** A one-shot request for the map camera to move to [target]. */
 data class CameraRequest(val target: LatLng, val animate: Boolean)
@@ -69,18 +70,23 @@ class MapViewModel(
     private var markerMoves = 0
     private var startupLocateDone = false
 
-    fun updateMarkerPosition(latLng: LatLng) {
-        showMarker(latLng)
+    /** Moves the marker to [latLng]; a [knownAddress] is shown as is instead of looking one up. */
+    fun updateMarkerPosition(latLng: LatLng, knownAddress: String? = null) {
+        showMarker(latLng, knownAddress)
         mocker.setTarget(latLng)
     }
 
     /** Shows [latLng] as the marker, without telling the mocker. */
-    private fun showMarker(latLng: LatLng) {
+    private fun showMarker(latLng: LatLng, knownAddress: String? = null) {
         markerMoves++
         markerPosition.value = latLng
 
-        geocoder.addressLine(latLng) { foundAddressLine ->
-            addressLine.value = foundAddressLine
+        if (knownAddress != null) {
+            addressLine.value = knownAddress
+        } else {
+            geocoder.addressLine(latLng) { foundAddressLine ->
+                addressLine.value = foundAddressLine
+            }
         }
 
         checkIfFavorite()
@@ -171,9 +177,17 @@ class MapViewModel(
         message.value = "Allow location access to find where you are."
     }
 
+    /** The places a search found when there were several to choose from; empty when none. */
+    var searchResults: MutableState<List<PlaceMatch>> = mutableStateOf(emptyList())
+        private set
+
+    /** The text that produced [searchResults], for the list's title. */
+    var searchTerm: MutableState<String> = mutableStateOf("")
+        private set
+
     /**
-     * Moves the marker to the best match for [term], nearby first; calls [onFound] only when there
-     * is one. Otherwise sets [message].
+     * Searches for [term]. One match moves the marker to it and calls [onFound]; several are put in
+     * [searchResults] for the user to pick from (the marker stays). Otherwise sets [message].
      */
     fun search(term: String, onFound: () -> Unit) {
         val trimmed = term.trim()
@@ -181,15 +195,34 @@ class MapViewModel(
 
         placeSearch.search(trimmed, markerPosition.value) { found ->
             when (found) {
-                is GeocodeResult.Found -> {
-                    updateMarkerPosition(found.latLng)
-                    onFound()
+                is PlaceSearchResult.Found -> {
+                    val match = found.matches.singleOrNull()
+                    if (match != null) {
+                        updateMarkerPosition(match.latLng, match.label)
+                        onFound()
+                    } else {
+                        searchTerm.value = trimmed
+                        searchResults.value = found.matches
+                    }
                 }
-                GeocodeResult.NotFound -> message.value = "No place found for \"$trimmed\""
-                is GeocodeResult.Failed ->
+                PlaceSearchResult.NotFound -> message.value = "No place found for \"$trimmed\""
+                is PlaceSearchResult.Failed ->
                     message.value = "Search failed. Check your connection and try again."
             }
         }
+    }
+
+    /** Moves the marker and camera to the [match] the user chose from [searchResults]. */
+    fun pickSearchResult(match: PlaceMatch) {
+        searchResults.value = emptyList()
+        // Mocking may have started (tile, notification) while the list was open.
+        if (mocker.state.isMocking) return
+        updateMarkerPosition(match.latLng, match.label)
+        cameraRequest.value = CameraRequest(match.latLng, animate = true)
+    }
+
+    fun searchResultsDismissed() {
+        searchResults.value = emptyList()
     }
 
     /** The setting the user still has to turn on before Start can work, or null when ready. */

@@ -14,8 +14,10 @@ import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.MyLocationFinder
 import com.lilstiffy.mockgps.places.domain.MyLocationResult
 import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
+import com.lilstiffy.mockgps.places.domain.PlaceDirectory
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
+import com.lilstiffy.mockgps.places.domain.PlaceSearchResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,7 +130,13 @@ class MapViewModelMyLocationTest {
             favorites = FakeFavorites(),
             history = FakeHistory(start),
             geocoder = geocoder,
-            placeSearch = PlaceSearch(geocoder),
+            placeSearch = PlaceSearch(
+                object : PlaceDirectory {
+                    override fun find(term: String, near: LatLng, result: (PlaceSearchResult) -> Unit) =
+                        result(PlaceSearchResult.NotFound)
+                },
+                geocoder
+            ),
             mocker = mocker,
             haptics = object : Haptics {
                 override fun vibrate() = Unit

@@ -13,6 +13,7 @@ import com.lilstiffy.mockgps.mocking.domain.MockSessionStore
 import com.lilstiffy.mockgps.places.data.AndroidMyLocationFinder
 import com.lilstiffy.mockgps.places.data.AndroidMyLocationUpdates
 import com.lilstiffy.mockgps.places.data.AndroidPlaceGeocoder
+import com.lilstiffy.mockgps.places.data.GoogleMapsPlaceDirectory
 import com.lilstiffy.mockgps.places.data.SharedPrefsFavoritesRepository
 import com.lilstiffy.mockgps.places.data.SharedPrefsLocationHistory
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
@@ -29,7 +30,7 @@ class AppContainer(context: Context) {
     val favorites: FavoritesRepository = SharedPrefsFavoritesRepository(prefs)
     val history: LocationHistory = SharedPrefsLocationHistory(prefs)
     val geocoder: PlaceGeocoder = AndroidPlaceGeocoder(context)
-    val placeSearch = PlaceSearch(geocoder)
+    val placeSearch = PlaceSearch(GoogleMapsPlaceDirectory(context), geocoder)
     val myLocation: MyLocationFinder = AndroidMyLocationFinder(context)
     val myLocationUpdates: MyLocationUpdates = AndroidMyLocationUpdates(context)
     val haptics: Haptics = VibratorHaptics(context)
