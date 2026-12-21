@@ -29,9 +29,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 
-private const val LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-// Fiord, not OpenFreeMap's "dark": on a phone "dark" is near-black and roads and labels are hard to see.
-private const val DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/fiord"
+// Liberty in both themes, recoloured by MapPalette. (OpenFreeMap's own "dark" style is near-black
+// on a phone, with roads and labels hard to see.)
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val MARKER_SOURCE_ID = "marker-source"
 private const val MARKER_LAYER_ID = "marker-layer"
 private const val ZOOM = 15.0
@@ -174,9 +174,10 @@ private class MapHolder {
         if (styleDark != dark) {
             styleDark = dark
             style = null
-            readyMap.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE_URL else LIGHT_STYLE_URL)) { loaded ->
+            readyMap.setStyle(Style.Builder().fromUri(STYLE_URL)) { loaded ->
                 if (styleDark != dark) return@setStyle
                 style = loaded
+                loaded.applyPalette(if (dark) MapPalette.Dark else MapPalette.Light)
                 loaded.addSource(GeoJsonSource(MARKER_SOURCE_ID, (latestMarker ?: marker).toFeature()))
                 loaded.addLayer(
                     CircleLayer(MARKER_LAYER_ID, MARKER_SOURCE_ID).withProperties(
