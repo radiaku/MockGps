@@ -1,35 +1,104 @@
-# MockGPS App for Android
+# MockGps
 
-### All support is greatly appreciated
-https://buymeacoffee.com/lilstiffy
+An Android app that sets your phone's GPS location to any point on a map. Find a place, press
+**Start mocking**, and apps on the phone see you there until you stop.
 
-### Feel free to request features in order to make the app even better!
+This is a fork of [lilstiffy/MockGps](https://github.com/lilstiffy/MockGps). It adds a free
+OpenStreetMap map, business search with photos, mocking that keeps running in the background, and
+a Quick Settings tile.
 
-## Overview
-
-This Android app allows users to mock their device's location, providing a convenient way to simulate different geographic locations. It can be useful for testing location-based features in various applications or for other scenarios where mock location data is required.
+<p>
+  <img src="docs/screenshots/map-dark.jpg" width="24%" alt="Dark map at the National Monument, with the place's photo in the footer">
+  <img src="docs/screenshots/search-results.jpg" width="24%" alt="Search results for museum as cards with photo, rating, distance and category">
+  <img src="docs/screenshots/mocking.jpg" width="24%" alt="Mocking in progress, with the red Stop mocking button">
+  <img src="docs/screenshots/map-light.jpg" width="24%" alt="The same place on the light map">
+</p>
+<p>
+  <img src="docs/screenshots/notification.png" width="48%" alt="The mocking notification, with the place and coordinates">
+  <img src="docs/screenshots/quick-settings-tile.png" width="24%" alt="The Mock GPS Quick Settings tile, switched on">
+</p>
 
 ## Features
 
-- **Mock Location:** Set a custom latitude and longitude to simulate the device's location.
-- **Real-Time Updates:** Update the mock location in real-time for dynamic testing scenarios.
-- **Permissions:** Ensure that the app has the necessary location-related permissions to function correctly.
-- **Easy-to-Use Interface:** Simple user interface.
-- **No API Key:** The map uses OpenStreetMap data via OpenFreeMap (rendered with MapLibre), so it needs no API key or billing.
+### Map
+- OpenStreetMap data from OpenFreeMap, drawn with MapLibre. No API key and no billing.
+- Dark and light styles that follow the phone's theme, with the app's own place icons.
+- A blue dot shows where you really are, even while mocking.
+- Opens at your real location (unless you're mocking), and a button jumps back to it.
+- Tap anywhere on the map to move the marker there.
 
-## Getting Started
+### Search
+- Finds businesses and places the way Google Maps does (shops, clinics, cafés), not only street
+  addresses.
+- Looks near the marker first, so a street name finds the one in your area before others.
+- When several places match, they show as cards with a photo, rating and review count, the
+  distance from the marker, and the kind of place.
+- The place you pick keeps its name and photo in the footer, next to the coordinates.
+- Plain addresses fall back to Android's built-in geocoder.
 
-### Prerequisites
+### Mocking
+- One button starts and stops it.
+- Keeps running in the background, with a notification that names the place and has a Stop
+  button.
+- Holds a wake lock and asks once to be left out of battery optimisation, so the location keeps
+  updating with the screen off.
+- If Android stops the app, the session carries on when you open the app or tap the tile.
+- If developer options or the mock location app aren't set up yet, a dialog says what to turn on
+  and opens that setting.
 
-- Developer mode and the MockGPS selected as selected Mock Location app.
-- Android Studio for building and running the app (optional).
+### Quick Settings tile
+- The **Mock GPS** tile starts mocking at the last point and stops it, without opening the app.
 
-### Installation
+### Favourites
+- Star a point to save it. The list button shows your saved points; tap one to go back there.
 
-1. Clone the repository or download the APK file.
-   ```bash
-   git clone https://github.com/lilstiffy/mock-location-app.git
+## Getting started
 
-### Screenshots (Dark / Light)
+You need a phone with Android 9 or newer.
 
-<img src="demo_image.png" width="50%"><img src="demo_image_light.png" width="50%">
+1. Build and install the app (see [Building](#building)).
+2. Turn on developer options: **Settings → About phone**, tap **Build number** seven times.
+3. Choose the app: **Settings → Developer options → Select mock location app → MockGps**.
+4. Open MockGps and allow location and notifications. The first time you start mocking, allow
+   it to run in the background.
+5. Optional: edit your Quick Settings and drag the **Mock GPS** tile in.
+
+## Building
+
+You need JDK 17 and the Android SDK; Android Studio comes with both.
+
+```bash
+git clone https://github.com/radiaku/MockGps.git
+cd MockGps
+./gradlew build          # compiles, runs lint and the unit tests (what CI runs)
+./gradlew installDebug   # installs on a phone connected with USB debugging
+```
+
+The debug build installs as **MockGps Debug** (`com.lilstiffy.mockgps.debug`), so it can sit next
+to a release build. No API keys or extra config files are needed.
+
+## Good to know
+
+- Business search sends the same request the Google Maps website does, the way
+  [Vela Maps](https://github.com/PimpinPumpkin/Vela) does. Google doesn't publish this request,
+  so it can stop working whenever Google changes it, and using it goes against Google's terms.
+  If it fails, search falls back to Android's geocoder, which finds addresses but not businesses.
+- What you search for, and roughly where the marker is, goes to Google. Place photos load from
+  Google's image servers.
+- The map needs an internet connection.
+- Some phones don't restart background apps that the system stopped. On those, open the app or
+  tap the tile to carry on mocking.
+
+## Credits
+
+- The original app is by [lilstiffy](https://github.com/lilstiffy). You can support them at
+  https://buymeacoffee.com/lilstiffy.
+- The Google Maps search request and the result card layout follow
+  [Vela Maps](https://github.com/PimpinPumpkin/Vela) (GPL-3.0).
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Map tiles by
+  [OpenFreeMap](https://openfreemap.org), drawn with [MapLibre Native](https://maplibre.org).
+- Photos are loaded with [Coil](https://coil-kt.github.io/coil/).
+
+## Licence
+
+GPL-3.0. See [LICENSE](LICENSE).
