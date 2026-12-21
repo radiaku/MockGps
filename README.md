@@ -42,7 +42,11 @@ a Quick Settings tile.
   button.
 - Holds a wake lock and asks once to be left out of battery optimisation, so the location keeps
   updating with the screen off.
-- If Android stops the app, the session carries on when you open the app or tap the tile.
+- If Android stops the app, mocking starts again by itself within about a minute (longer
+  while the phone is asleep). It also comes back after the phone restarts or the app updates.
+- If your location stops being faked (MockGps is no longer the mock location app, or another
+  app is faking a different place), the notification and the map say so, with a **Fix** button
+  where you can fix it, and mocking carries on by itself once it's sorted.
 - If developer options or the mock location app aren't set up yet, a dialog says what to turn on
   and opens that setting.
 
@@ -108,8 +112,8 @@ are unsigned.
 - The map needs an internet connection.
 - Only one app can fake the location at a time. Stop mocking in other apps (including another
   copy of MockGps) before you start.
-- Some phones don't restart background apps that the system stopped. On those, open the app or
-  tap the tile to carry on mocking.
+- Coming back by itself needs the background permission MockGps asks for the first time you
+  start mocking. If you force-stop the app, it stays stopped until you open it or tap the tile.
 
 ## Credits
 
