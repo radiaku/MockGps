@@ -30,7 +30,8 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 
 private const val LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+// Fiord, not OpenFreeMap's "dark": on a phone "dark" is near-black and roads and labels are hard to see.
+private const val DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/fiord"
 private const val MARKER_SOURCE_ID = "marker-source"
 private const val MARKER_LAYER_ID = "marker-layer"
 private const val ZOOM = 15.0
