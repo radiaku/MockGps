@@ -155,6 +155,28 @@ class MockLocationService : Service() {
             // Sleep for a duration to simulate location update frequency
             kotlinx.coroutines.delay(200L)
         }
+
+        removeTestProvider()
+    }
+
+    /** Without this GPS keeps reporting the last fake point after mocking stops. */
+    private fun removeTestProvider() {
+        // A new session may have started (and added the provider again) as this loop ended.
+        if (isMocking) return
+        try {
+            locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't disable the test provider", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't disable the test provider", e)
+        }
+        try {
+            locationManager.removeTestProvider(LocationManager.GPS_PROVIDER)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't remove the test provider", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Couldn't remove the test provider", e)
+        }
     }
 
     inner class MockLocationBinder : Binder() {

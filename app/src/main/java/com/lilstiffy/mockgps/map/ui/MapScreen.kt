@@ -1,6 +1,10 @@
 package com.lilstiffy.mockgps.map.ui
 
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilstiffy.mockgps.MainActivity
-import com.lilstiffy.mockgps.core.permissions.LocationPermissions
+import com.lilstiffy.mockgps.R
 import com.lilstiffy.mockgps.core.ui.roundedShadow
 import com.lilstiffy.mockgps.mocking.domain.MockSetupStep
 import com.lilstiffy.mockgps.mocking.ui.MockSetupDialog
@@ -49,7 +54,7 @@ fun MapScreen(
 ) {
     val scope = rememberCoroutineScope()
 
-    var isMocking by remember { mutableStateOf(false) }
+    var isMocking by remember { mutableStateOf(mapViewModel.isMocking) }
     var mockSetupStep by remember { mutableStateOf<MockSetupStep?>(null) }
     val cameraState = rememberMapCameraState()
     var footerHeightPx by remember { mutableStateOf(0) }
@@ -57,15 +62,39 @@ fun MapScreen(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showBottomSheet by remember { mutableStateOf(false) }
 
+    // Set when the my-location button asked for the permission, so the result can finish the job.
+    var locateAfterPermission by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        if (granted.values.any { it }) {
+            mapViewModel.locateOnStartup()
+            if (locateAfterPermission) {
+                locateAfterPermission = false
+                mapViewModel.goToMyLocation(onNeedPermission = {})
+            }
+        } else if (locateAfterPermission) {
+            locateAfterPermission = false
+            mapViewModel.myLocationPermissionDenied()
+        }
+    }
+
     LaunchedEffect(Unit) {
-        LocationPermissions.requestPermissions(activity)
+        permissionLauncher.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
         mapViewModel.updateMarkerPosition(mapViewModel.markerPosition.value)
     }
 
-    LaunchedEffect(mapViewModel.searchMessage.value) {
-        mapViewModel.searchMessage.value?.let { message ->
+    LaunchedEffect(mapViewModel.message.value) {
+        mapViewModel.message.value?.let { message ->
             Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
-            mapViewModel.searchMessageShown()
+            mapViewModel.messageShown()
+        }
+    }
+
+    LaunchedEffect(mapViewModel.cameraRequest.value) {
+        mapViewModel.cameraRequest.value?.let { request ->
+            cameraState.animateTo(request.target, request.animate)
+            mapViewModel.cameraRequestHandled()
         }
     }
 
@@ -128,6 +157,35 @@ fun MapScreen(
                 Icon(
                     imageVector = Icons.Filled.List,
                     contentDescription = "show favorites"
+                )
+            }
+
+            // My location button.
+            IconButton(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .align(Alignment.End),
+                onClick = {
+                    if (isMocking) {
+                        Toast.makeText(
+                            activity,
+                            "You can't switch location while mocking",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@IconButton
+                    }
+                    mapViewModel.goToMyLocation(onNeedPermission = {
+                        locateAfterPermission = true
+                        permissionLauncher.launch(arrayOf(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION))
+                    })
+                },
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = Color.Blue, contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_my_location),
+                    contentDescription = "Go to my location"
                 )
             }
         }

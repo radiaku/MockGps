@@ -18,8 +18,13 @@ import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.GeocodeResult
 import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
+import com.lilstiffy.mockgps.places.domain.MyLocationFinder
+import com.lilstiffy.mockgps.places.domain.MyLocationResult
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
+
+/** A one-shot request for the map camera to move to [target]. */
+data class CameraRequest(val target: LatLng, val animate: Boolean)
 
 class MapViewModel(
     private val favorites: FavoritesRepository,
@@ -29,6 +34,7 @@ class MapViewModel(
     private val mocker: LocationMocker,
     private val haptics: Haptics,
     private val mockLocationSetup: MockLocationSetup,
+    private val myLocation: MyLocationFinder,
 ) : ViewModel() {
     var markerPosition: MutableState<LatLng> = mutableStateOf(history.latest())
         private set
@@ -42,7 +48,15 @@ class MapViewModel(
         mocker.setTarget(markerPosition.value)
     }
 
+    /** True while the phone is being fed the marker as its location. */
+    val isMocking: Boolean get() = mocker.isMocking
+
+    /** Counts marker moves, so a slow location fix can tell the marker was moved meanwhile. */
+    private var markerMoves = 0
+    private var startupLocateDone = false
+
     fun updateMarkerPosition(latLng: LatLng) {
+        markerMoves++
         markerPosition.value = latLng
         mocker.setTarget(latLng)
 
@@ -53,17 +67,65 @@ class MapViewModel(
         checkIfFavorite()
     }
 
-    /** Message for the user after a search that found nothing or failed; null when none. */
-    var searchMessage: MutableState<String?> = mutableStateOf(null)
+    /** Message for the user after a search or a my-location request that failed; null when none. */
+    var message: MutableState<String?> = mutableStateOf(null)
         private set
 
-    fun searchMessageShown() {
-        searchMessage.value = null
+    fun messageShown() {
+        message.value = null
+    }
+
+    /** The camera move the screen still has to carry out; null when none. */
+    var cameraRequest: MutableState<CameraRequest?> = mutableStateOf(null)
+        private set
+
+    fun cameraRequestHandled() {
+        cameraRequest.value = null
+    }
+
+    /**
+     * Opens the map at the real location, at most once. Does nothing while mocking, and never
+     * overrides a point the user picked while the fix was pending. Stays silent when it fails.
+     */
+    fun locateOnStartup() {
+        if (startupLocateDone || mocker.isMocking) return
+        val movesAtRequest = markerMoves
+        myLocation.find { result ->
+            if (result == MyLocationResult.NoPermission) return@find
+            startupLocateDone = true
+            if (result is MyLocationResult.Found && markerMoves == movesAtRequest && !mocker.isMocking) {
+                updateMarkerPosition(result.latLng)
+                cameraRequest.value = CameraRequest(result.latLng, animate = false)
+            }
+        }
+    }
+
+    /** Moves the marker and camera to the real location; does nothing while mocking. */
+    fun goToMyLocation(onNeedPermission: () -> Unit) {
+        if (mocker.isMocking) return
+        myLocation.find { result ->
+            when (result) {
+                is MyLocationResult.Found -> if (!mocker.isMocking) {
+                    updateMarkerPosition(result.latLng)
+                    cameraRequest.value = CameraRequest(result.latLng, animate = true)
+                }
+                MyLocationResult.NoPermission -> onNeedPermission()
+                MyLocationResult.LocationOff ->
+                    message.value = "Location is off. Turn it on to find where you are."
+                MyLocationResult.NotFound ->
+                    message.value = "Couldn't find your location. Try again in a moment."
+            }
+        }
+    }
+
+    /** The user refused the location permission that the my-location button asked for. */
+    fun myLocationPermissionDenied() {
+        message.value = "Allow location access to find where you are."
     }
 
     /**
      * Moves the marker to the best match for [term], nearby first; calls [onFound] only when there
-     * is one. Otherwise sets [searchMessage].
+     * is one. Otherwise sets [message].
      */
     fun search(term: String, onFound: () -> Unit) {
         val trimmed = term.trim()
@@ -75,9 +137,9 @@ class MapViewModel(
                     updateMarkerPosition(found.latLng)
                     onFound()
                 }
-                GeocodeResult.NotFound -> searchMessage.value = "No place found for \"$trimmed\""
+                GeocodeResult.NotFound -> message.value = "No place found for \"$trimmed\""
                 is GeocodeResult.Failed ->
-                    searchMessage.value = "Search failed. Check your connection and try again."
+                    message.value = "Search failed. Check your connection and try again."
             }
         }
     }
@@ -117,6 +179,7 @@ class MapViewModel(
                     mocker = container.mocker,
                     haptics = container.haptics,
                     mockLocationSetup = container.mockLocationSetup,
+                    myLocation = container.myLocation,
                 )
             }
         }

@@ -1,0 +1,203 @@
+package com.lilstiffy.mockgps.map.ui
+
+import com.lilstiffy.mockgps.core.geo.LatLng
+import com.lilstiffy.mockgps.core.haptics.Haptics
+import com.lilstiffy.mockgps.mocking.domain.LocationMocker
+import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
+import com.lilstiffy.mockgps.places.domain.FavoritesRepository
+import com.lilstiffy.mockgps.places.domain.GeoBounds
+import com.lilstiffy.mockgps.places.domain.GeocodeResult
+import com.lilstiffy.mockgps.places.domain.LocationEntry
+import com.lilstiffy.mockgps.places.domain.LocationHistory
+import com.lilstiffy.mockgps.places.domain.MyLocationFinder
+import com.lilstiffy.mockgps.places.domain.MyLocationResult
+import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
+import com.lilstiffy.mockgps.places.domain.PlaceSearch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MapViewModelMyLocationTest {
+    private val start = LatLng(1.0, 2.0)
+    private val real = LatLng(-6.4, 106.8)
+
+    private class FakeFinder : MyLocationFinder {
+        var calls = 0
+        private var callback: ((MyLocationResult) -> Unit)? = null
+
+        override fun find(onResult: (MyLocationResult) -> Unit) {
+            calls++
+            callback = onResult
+        }
+
+        fun complete(result: MyLocationResult) = callback!!.invoke(result)
+    }
+
+    private class FakeMocker(override var isMocking: Boolean = false) : LocationMocker {
+        override fun setTarget(latLng: LatLng) = Unit
+        override fun toggle() = Unit
+    }
+
+    private class FakeGeocoder : PlaceGeocoder {
+        override fun find(term: String, area: GeoBounds?, result: (GeocodeResult) -> Unit) =
+            result(GeocodeResult.NotFound)
+
+        override fun addressLine(latLng: LatLng, result: (String?) -> Unit) = result(null)
+    }
+
+    private class FakeFavorites : FavoritesRepository {
+        override fun all() = emptyList<LocationEntry>()
+        override fun contains(entry: LocationEntry) = false
+        override fun toggle(entry: LocationEntry) = Unit
+    }
+
+    private class FakeHistory(private val point: LatLng) : LocationHistory {
+        override fun latest() = point
+        override fun add(latLng: LatLng) = Unit
+    }
+
+    private class FakeSetup : MockLocationSetup {
+        override fun isDeveloperOptionsEnabled() = true
+        override fun isSelectedMockLocationApp() = true
+    }
+
+    private val finder = FakeFinder()
+    private val mocker = FakeMocker()
+
+    private fun viewModel(): MapViewModel {
+        val geocoder = FakeGeocoder()
+        return MapViewModel(
+            favorites = FakeFavorites(),
+            history = FakeHistory(start),
+            geocoder = geocoder,
+            placeSearch = PlaceSearch(geocoder),
+            mocker = mocker,
+            haptics = object : Haptics {
+                override fun vibrate() = Unit
+            },
+            mockLocationSetup = FakeSetup(),
+            myLocation = finder,
+        )
+    }
+
+    @Test
+    fun startupMovesMarkerAndCameraInstantly() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(real, vm.markerPosition.value)
+        assertEquals(CameraRequest(real, animate = false), vm.cameraRequest.value)
+    }
+
+    @Test
+    fun startupWhileMockingDoesNotLookUpLocation() {
+        mocker.isMocking = true
+        val vm = viewModel()
+        vm.locateOnStartup()
+
+        assertEquals(0, finder.calls)
+        assertEquals(start, vm.markerPosition.value)
+    }
+
+    @Test
+    fun startupResultIsDroppedWhenMockingStartedMeanwhile() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        mocker.isMocking = true
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(start, vm.markerPosition.value)
+        assertNull(vm.cameraRequest.value)
+    }
+
+    @Test
+    fun startupResultIsDroppedWhenMarkerWasMovedMeanwhile() {
+        val vm = viewModel()
+        val picked = LatLng(10.0, 20.0)
+        vm.locateOnStartup()
+        vm.updateMarkerPosition(picked)
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(picked, vm.markerPosition.value)
+        assertNull(vm.cameraRequest.value)
+    }
+
+    @Test
+    fun startupRunsOnlyOnce() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        finder.complete(MyLocationResult.NotFound)
+        vm.locateOnStartup()
+
+        assertEquals(1, finder.calls)
+    }
+
+    @Test
+    fun startupCanRunAgainAfterNoPermission() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        finder.complete(MyLocationResult.NoPermission)
+        vm.locateOnStartup()
+
+        assertEquals(2, finder.calls)
+    }
+
+    @Test
+    fun startupStaysSilentWhenLocationIsOff() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        finder.complete(MyLocationResult.LocationOff)
+
+        assertNull(vm.message.value)
+        assertEquals(start, vm.markerPosition.value)
+    }
+
+    @Test
+    fun buttonWhileMockingDoesNothing() {
+        mocker.isMocking = true
+        val vm = viewModel()
+        vm.goToMyLocation(onNeedPermission = {})
+
+        assertEquals(0, finder.calls)
+    }
+
+    @Test
+    fun buttonAsksForPermission() {
+        val vm = viewModel()
+        var asked = false
+        vm.goToMyLocation(onNeedPermission = { asked = true })
+        finder.complete(MyLocationResult.NoPermission)
+
+        assertTrue(asked)
+    }
+
+    @Test
+    fun buttonExplainsWhenLocationIsOff() {
+        val vm = viewModel()
+        vm.goToMyLocation(onNeedPermission = {})
+        finder.complete(MyLocationResult.LocationOff)
+
+        assertEquals("Location is off. Turn it on to find where you are.", vm.message.value)
+    }
+
+    @Test
+    fun buttonExplainsWhenNothingWasFound() {
+        val vm = viewModel()
+        vm.goToMyLocation(onNeedPermission = {})
+        finder.complete(MyLocationResult.NotFound)
+
+        assertEquals("Couldn't find your location. Try again in a moment.", vm.message.value)
+    }
+
+    @Test
+    fun buttonMovesMarkerAndAnimatesCamera() {
+        val vm = viewModel()
+        vm.goToMyLocation(onNeedPermission = {})
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(real, vm.markerPosition.value)
+        assertEquals(CameraRequest(real, animate = true), vm.cameraRequest.value)
+    }
+}

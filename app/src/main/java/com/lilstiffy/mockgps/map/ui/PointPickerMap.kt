@@ -42,16 +42,19 @@ private const val MARKER_STROKE = 0xFFFFFFFF.toInt()
 /** Lets callers move the camera of a [PointPickerMap]; a request made before the map is ready is kept. */
 class MapCameraState {
     private var map: MapLibreMap? = null
-    private var pending: LatLng? = null
+    private var pending: Request? = null
 
-    fun animateTo(target: LatLng) {
+    private class Request(val target: LatLng, val animate: Boolean)
+
+    /** Moves the camera to [target], with an animation unless [animate] is false. */
+    fun animateTo(target: LatLng, animate: Boolean = true) {
         val readyMap = map
-        if (readyMap == null) pending = target else readyMap.animateTo(target)
+        if (readyMap == null) pending = Request(target, animate) else readyMap.moveTo(target, animate)
     }
 
     internal fun attach(readyMap: MapLibreMap) {
         map = readyMap
-        pending?.let { readyMap.animateTo(it) }
+        pending?.let { readyMap.moveTo(it.target, it.animate) }
         pending = null
     }
 
@@ -59,8 +62,9 @@ class MapCameraState {
         map = null
     }
 
-    private fun MapLibreMap.animateTo(target: LatLng) {
-        animateCamera(CameraUpdateFactory.newLatLngZoom(target.toMapLibre(), ZOOM), ANIMATION_MS)
+    private fun MapLibreMap.moveTo(target: LatLng, animate: Boolean) {
+        val update = CameraUpdateFactory.newLatLngZoom(target.toMapLibre(), ZOOM)
+        if (animate) animateCamera(update, ANIMATION_MS) else moveCamera(update)
     }
 }
 

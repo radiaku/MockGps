@@ -6,11 +6,13 @@ import com.lilstiffy.mockgps.core.haptics.VibratorHaptics
 import com.lilstiffy.mockgps.mocking.data.AndroidMockLocationSetup
 import com.lilstiffy.mockgps.mocking.data.ServiceLocationMocker
 import com.lilstiffy.mockgps.mocking.domain.MockLocationSetup
+import com.lilstiffy.mockgps.places.data.AndroidMyLocationFinder
 import com.lilstiffy.mockgps.places.data.AndroidPlaceGeocoder
 import com.lilstiffy.mockgps.places.data.SharedPrefsFavoritesRepository
 import com.lilstiffy.mockgps.places.data.SharedPrefsLocationHistory
 import com.lilstiffy.mockgps.places.domain.FavoritesRepository
 import com.lilstiffy.mockgps.places.domain.LocationHistory
+import com.lilstiffy.mockgps.places.domain.MyLocationFinder
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
 
@@ -22,6 +24,7 @@ class AppContainer(context: Context) {
     val history: LocationHistory = SharedPrefsLocationHistory(prefs)
     val geocoder: PlaceGeocoder = AndroidPlaceGeocoder(context)
     val placeSearch = PlaceSearch(geocoder)
+    val myLocation: MyLocationFinder = AndroidMyLocationFinder(context)
     val haptics: Haptics = VibratorHaptics(context)
     val mockLocationSetup: MockLocationSetup = AndroidMockLocationSetup(context)
 
