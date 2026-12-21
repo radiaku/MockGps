@@ -265,6 +265,7 @@ fun MapScreen(
             SearchResultsSheet(
                 term = mapViewModel.searchTerm.value,
                 matches = mapViewModel.searchResults.value,
+                from = mapViewModel.markerPosition.value,
                 onDismissRequest = { mapViewModel.searchResultsDismissed() },
                 onPick = { mapViewModel.pickSearchResult(it) },
             )

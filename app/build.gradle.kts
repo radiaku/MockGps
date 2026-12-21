@@ -78,4 +78,8 @@ dependencies {
     //Gson
     implementation("com.google.code.gson:gson:2.10.1")
 
+    // Coil: place photos in search results. 2.5.0 is built on Compose 1.5.4, the BOM above,
+    // so it doesn't pull Compose forward (2.6+ would).
+    implementation("io.coil-kt:coil-compose:2.5.0")
+
 }

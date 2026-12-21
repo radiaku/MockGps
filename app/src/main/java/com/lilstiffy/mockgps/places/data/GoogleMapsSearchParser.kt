@@ -9,7 +9,9 @@ import com.lilstiffy.mockgps.places.domain.PlaceMatch
 /**
  * Reads the reply of the Google Maps website's search request by position. Google can reshape
  * the reply at any time, so every step tolerates missing or null values and nothing throws.
- * Positions are from Vela Maps (github.com/PimpinPumpkin/Vela, GPL-3.0, commit 8411f15).
+ * Positions are from Vela Maps (github.com/PimpinPumpkin/Vela, GPL-3.0, commit 8411f15): name
+ * `[11]`, address `[39]`, lat/lng `[9][2]`/`[9][3]`, rating and review count `[4][7]`/`[4][8]`,
+ * category `[13][0]`, first photo `[72][0][0][6][0]`.
  */
 class GoogleMapsSearchParser {
     /**
@@ -40,7 +42,25 @@ class GoogleMapsSearchParser {
         val coordinates = place.at(9).asArray()
         val latitude = coordinates.at(2).asNumber() ?: return null
         val longitude = coordinates.at(3).asNumber() ?: return null
-        return PlaceMatch(name, place.at(39).asString(), LatLng(latitude, longitude))
+        val reviews = place.at(4).asArray()
+        return PlaceMatch(
+            name = name,
+            address = place.at(39).asString(),
+            latLng = LatLng(latitude, longitude),
+            rating = reviews.at(7).asNumber()?.takeIf { it > 0 },
+            reviewCount = reviews.at(8).asNumber()?.toInt()?.takeIf { it > 0 },
+            category = place.at(13).asArray().at(0).asString(),
+            photoUrl = photoUrl(place),
+        )
+    }
+
+    /** The first photo, asked for at list size: the reply's own link is a ~86 px thumbnail. */
+    private fun photoUrl(place: JsonArray): String? {
+        val url = place.at(72).asArray().at(0).asArray().at(0).asArray()
+            .at(6).asArray().at(0).asString()
+            ?.takeIf { it.startsWith("https://") }
+            ?: return null
+        return url.replace(PHOTO_SIZE, PHOTO_LIST_SIZE)
     }
 
     private fun JsonElement?.asArray(): JsonArray? = this as? JsonArray
@@ -62,5 +82,9 @@ class GoogleMapsSearchParser {
         const val XSSI_GUARD = ")]}'"
         const val RESULT_LIST = 64
         const val MAX_MATCHES = 20
+
+        // Google's image links end in a size ("=w86-h114-k-no"); swapping it asks for another.
+        val PHOTO_SIZE = Regex("=w\\d+-h\\d+.*$")
+        const val PHOTO_LIST_SIZE = "=w800-h450"
     }
 }

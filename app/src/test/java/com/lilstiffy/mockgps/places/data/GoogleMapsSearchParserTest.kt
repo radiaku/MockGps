@@ -61,6 +61,35 @@ class GoogleMapsSearchParserTest {
         )
     }
 
+    /** [place] plus rating, review count, category and a photo link at their positions. */
+    private fun detailedPlace(photo: String): JsonArray {
+        val node = array(73)
+        place("Spa One", "Jl. D 4", -6.4, 106.8).forEachIndexed { i, value -> node.set(i, value) }
+        node.set(4, array(9, 7 to JsonPrimitive(4.5), 8 to JsonPrimitive(120)))
+        node.set(13, array(1, 0 to text("Spa")))
+        val photoEntry = array(7, 6 to array(1, 0 to text(photo)))
+        node.set(72, array(1, 0 to array(1, 0 to photoEntry)))
+        return node
+    }
+
+    @Test
+    fun readsRatingCategoryAndALargerPhoto() {
+        val body = listReply(entry(detailedPlace("https://lh3.googleusercontent.com/p/abc=w86-h114-k-no")))
+
+        val match = parser.parse(body)!!.single()
+        assertEquals(4.5, match.rating!!, 0.0)
+        assertEquals(120, match.reviewCount)
+        assertEquals("Spa", match.category)
+        assertEquals("https://lh3.googleusercontent.com/p/abc=w800-h450", match.photoUrl)
+    }
+
+    @Test
+    fun aPhotoLinkThatIsNotHttpsIsDropped() {
+        val body = listReply(entry(detailedPlace("javascript:alert(1)")))
+
+        assertNull(parser.parse(body)!!.single().photoUrl)
+    }
+
     @Test
     fun skipsAnEntryWithoutCoordinates() {
         val body = listReply(
