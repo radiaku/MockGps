@@ -119,8 +119,9 @@ class MockLocationService : Service() {
             isMocking = false
             releaseWakeLock()
             if (resuming) {
-                // Android doesn't let a location service start from the background (API 34+).
-                // The user never stopped, so keep the session: opening the app resumes it.
+                // Android may refuse a foreground start from the background (e.g. without the
+                // battery optimisation exemption). The user never stopped, so keep the session:
+                // opening the app resumes it.
                 Log.w(TAG, "Couldn't resume mocking in the background; resumes when the app opens")
             } else {
                 container.mockSessionStore.clear()
@@ -171,7 +172,16 @@ class MockLocationService : Service() {
     private fun enterForeground(target: LatLng): Boolean {
         val shown = notification.build(target, addressLine = null)
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                // Not "location": from API 34 that type needs while-in-use location access, so
+                // Android refuses it from the background (the tile, a resume). We read no
+                // location; we only feed the test provider.
+                startForeground(
+                    NOTIFICATION_ID,
+                    shown,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
                     shown,
