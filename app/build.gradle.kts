@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Release signing, from keystore.properties in the project root (gitignored): storeFile,
+// keyAlias, and passwordFile (a file holding only the password, used for the store and the
+// key). Without keystore.properties (a fresh clone, the CI build) the release build still
+// works, just unsigned.
+val releaseSigning = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val releasePassword: String? by lazy {
+    releaseSigning.getProperty("passwordFile")?.let { file(it).readText().trim() }
 }
 
 android {
@@ -12,12 +26,23 @@ android {
         applicationId = "com.lilstiffy.mockgps"
         minSdk = 28
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (!releaseSigning.isEmpty) {
+            create("release") {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releasePassword
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releasePassword
+            }
         }
     }
 
@@ -26,6 +51,7 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

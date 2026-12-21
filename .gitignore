@@ -15,6 +15,10 @@
 local.properties
 env.properties
 keystore
+# Release signing: the key and its passwords never go in git
+keystore.properties
+*.jks
+*.keystore
 app/release
 # Local Claude memory and instructions (personal, not shared)
 /braintree/
