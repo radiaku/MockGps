@@ -20,6 +20,7 @@ import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.MyLocationFinder
 import com.lilstiffy.mockgps.places.domain.MyLocationResult
+import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
 
@@ -35,6 +36,7 @@ class MapViewModel(
     private val haptics: Haptics,
     private val mockLocationSetup: MockLocationSetup,
     private val myLocation: MyLocationFinder,
+    private val myLocationUpdates: MyLocationUpdates,
 ) : ViewModel() {
     var markerPosition: MutableState<LatLng> = mutableStateOf(history.latest())
         private set
@@ -67,6 +69,23 @@ class MapViewModel(
         checkIfFavorite()
     }
 
+    /** Where the phone really is, for the you-are-here dot; null until known. Real even while mocking. */
+    var myLocationDot: MutableState<LatLng?> = mutableStateOf(null)
+        private set
+
+    /** Starts following the real location; does nothing without location permission. */
+    fun startMyLocationUpdates() {
+        myLocationUpdates.start { myLocationDot.value = it }
+    }
+
+    fun stopMyLocationUpdates() {
+        myLocationUpdates.stop()
+    }
+
+    override fun onCleared() {
+        myLocationUpdates.stop()
+    }
+
     /** Message for the user after a search or a my-location request that failed; null when none. */
     var message: MutableState<String?> = mutableStateOf(null)
         private set
@@ -93,6 +112,7 @@ class MapViewModel(
         myLocation.find { result ->
             if (result == MyLocationResult.NoPermission) return@find
             startupLocateDone = true
+            if (result is MyLocationResult.Found) myLocationDot.value = result.latLng
             if (result is MyLocationResult.Found && markerMoves == movesAtRequest && !mocker.isMocking) {
                 updateMarkerPosition(result.latLng)
                 cameraRequest.value = CameraRequest(result.latLng, animate = false)
@@ -106,6 +126,7 @@ class MapViewModel(
         myLocation.find { result ->
             when (result) {
                 is MyLocationResult.Found -> if (!mocker.isMocking) {
+                    myLocationDot.value = result.latLng
                     updateMarkerPosition(result.latLng)
                     cameraRequest.value = CameraRequest(result.latLng, animate = true)
                 }
@@ -180,6 +201,7 @@ class MapViewModel(
                     haptics = container.haptics,
                     mockLocationSetup = container.mockLocationSetup,
                     myLocation = container.myLocation,
+                    myLocationUpdates = container.myLocationUpdates,
                 )
             }
         }

@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,9 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lilstiffy.mockgps.MainActivity
 import com.lilstiffy.mockgps.R
@@ -68,6 +72,7 @@ fun MapScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
         if (granted.values.any { it }) {
+            mapViewModel.startMyLocationUpdates()
             mapViewModel.locateOnStartup()
             if (locateAfterPermission) {
                 locateAfterPermission = false
@@ -76,6 +81,25 @@ fun MapScreen(
         } else if (locateAfterPermission) {
             locateAfterPermission = false
             mapViewModel.myLocationPermissionDenied()
+        }
+    }
+
+    // Follow the real location only while the screen is in the foreground.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapViewModel.startMyLocationUpdates()
+                Lifecycle.Event.ON_PAUSE -> mapViewModel.stopMyLocationUpdates()
+                else -> Unit
+            }
+        }
+        // Adding the observer replays the events up to the current state, so an already resumed
+        // screen starts right away.
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapViewModel.stopMyLocationUpdates()
         }
     }
 
@@ -106,6 +130,7 @@ fun MapScreen(
         PointPickerMap(
             modifier = Modifier.fillMaxSize(),
             marker = mapViewModel.markerPosition.value,
+            myLocation = mapViewModel.myLocationDot.value,
             darkTheme = isSystemInDarkTheme(),
             cameraState = cameraState,
             onMapClick = { latLng ->

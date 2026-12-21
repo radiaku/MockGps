@@ -11,6 +11,7 @@ import com.lilstiffy.mockgps.places.domain.LocationEntry
 import com.lilstiffy.mockgps.places.domain.LocationHistory
 import com.lilstiffy.mockgps.places.domain.MyLocationFinder
 import com.lilstiffy.mockgps.places.domain.MyLocationResult
+import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
 import com.lilstiffy.mockgps.places.domain.PlaceGeocoder
 import com.lilstiffy.mockgps.places.domain.PlaceSearch
 import org.junit.Assert.assertEquals
@@ -32,6 +33,23 @@ class MapViewModelMyLocationTest {
         }
 
         fun complete(result: MyLocationResult) = callback!!.invoke(result)
+    }
+
+    private class FakeUpdates : MyLocationUpdates {
+        var started = 0
+        var stopped = 0
+        private var listener: ((LatLng) -> Unit)? = null
+
+        override fun start(onLocation: (LatLng) -> Unit) {
+            started++
+            listener = onLocation
+        }
+
+        override fun stop() {
+            stopped++
+        }
+
+        fun report(latLng: LatLng) = listener!!.invoke(latLng)
     }
 
     private class FakeMocker(override var isMocking: Boolean = false) : LocationMocker {
@@ -64,6 +82,7 @@ class MapViewModelMyLocationTest {
 
     private val finder = FakeFinder()
     private val mocker = FakeMocker()
+    private val updates = FakeUpdates()
 
     private fun viewModel(): MapViewModel {
         val geocoder = FakeGeocoder()
@@ -78,6 +97,7 @@ class MapViewModelMyLocationTest {
             },
             mockLocationSetup = FakeSetup(),
             myLocation = finder,
+            myLocationUpdates = updates,
         )
     }
 
@@ -199,5 +219,55 @@ class MapViewModelMyLocationTest {
 
         assertEquals(real, vm.markerPosition.value)
         assertEquals(CameraRequest(real, animate = true), vm.cameraRequest.value)
+    }
+
+    @Test
+    fun startAndStopDelegateToTheUpdates() {
+        val vm = viewModel()
+        vm.startMyLocationUpdates()
+        vm.stopMyLocationUpdates()
+
+        assertEquals(1, updates.started)
+        assertEquals(1, updates.stopped)
+    }
+
+    @Test
+    fun anUpdateSetsTheDot() {
+        val vm = viewModel()
+        assertNull(vm.myLocationDot.value)
+        vm.startMyLocationUpdates()
+        updates.report(real)
+
+        assertEquals(real, vm.myLocationDot.value)
+        assertEquals(start, vm.markerPosition.value)
+    }
+
+    @Test
+    fun theDotKeepsFollowingTheRealLocationWhileMocking() {
+        mocker.isMocking = true
+        val vm = viewModel()
+        vm.startMyLocationUpdates()
+        updates.report(real)
+
+        assertEquals(real, vm.myLocationDot.value)
+        assertEquals(start, vm.markerPosition.value)
+    }
+
+    @Test
+    fun aFoundButtonResultSetsTheDot() {
+        val vm = viewModel()
+        vm.goToMyLocation(onNeedPermission = {})
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(real, vm.myLocationDot.value)
+    }
+
+    @Test
+    fun aFoundStartupResultSetsTheDot() {
+        val vm = viewModel()
+        vm.locateOnStartup()
+        finder.complete(MyLocationResult.Found(real))
+
+        assertEquals(real, vm.myLocationDot.value)
     }
 }

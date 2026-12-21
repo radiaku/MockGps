@@ -28,6 +28,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
 // Liberty in both themes, recoloured by MapPalette. (OpenFreeMap's own "dark" style is near-black
@@ -35,10 +36,14 @@ import org.maplibre.geojson.Point
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val MARKER_SOURCE_ID = "marker-source"
 private const val MARKER_LAYER_ID = "marker-layer"
+private const val MY_LOCATION_SOURCE_ID = "my-location-source"
+private const val MY_LOCATION_HALO_LAYER_ID = "my-location-halo-layer"
+private const val MY_LOCATION_DOT_LAYER_ID = "my-location-dot-layer"
 private const val ZOOM = 15.0
 private const val ANIMATION_MS = 1000
 private const val MARKER_RED = 0xFFE53935.toInt()
 private const val MARKER_STROKE = 0xFFFFFFFF.toInt()
+private const val MY_LOCATION_BLUE = 0xFF1A73E8.toInt()
 
 /** Lets callers move the camera of a [PointPickerMap]; a request made before the map is ready is kept. */
 class MapCameraState {
@@ -72,7 +77,10 @@ class MapCameraState {
 @Composable
 fun rememberMapCameraState() = remember { MapCameraState() }
 
-/** A map showing one [marker]; tapping the map reports the tapped point through [onMapClick]. */
+/**
+ * A map showing one [marker]; tapping the map reports the tapped point through [onMapClick].
+ * [myLocation], when known, is drawn as a blue you-are-here dot under the marker; it is not tappable.
+ */
 @Composable
 fun PointPickerMap(
     marker: LatLng,
@@ -81,11 +89,13 @@ fun PointPickerMap(
     onMapClick: (LatLng) -> Unit,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 0.dp,
+    myLocation: LatLng? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val currentMarker by rememberUpdatedState(marker)
     val currentDark by rememberUpdatedState(darkTheme)
+    val currentMyLocation by rememberUpdatedState(myLocation)
     val currentOnMapClick by rememberUpdatedState(onMapClick)
     val bottomMarginPx = with(LocalDensity.current) { bottomInset.roundToPx() }
     // The footer is measured after the first frame; the map may get ready after that update.
@@ -138,7 +148,7 @@ fun PointPickerMap(
             }
             holder.map = map
             holder.applyInsets(sideMarginPx, currentBottomMarginPx)
-            holder.loadStyle(currentDark, currentMarker)
+            holder.loadStyle(currentDark, currentMarker, currentMyLocation)
             cameraState.attach(map)
         }
         onDispose { holder.map = null }
@@ -149,7 +159,7 @@ fun PointPickerMap(
         factory = { mapView },
         update = {
             holder.applyInsets(sideMarginPx, bottomMarginPx)
-            holder.loadStyle(darkTheme, marker)
+            holder.loadStyle(darkTheme, marker, myLocation)
         },
     )
 }
@@ -160,6 +170,7 @@ private class MapHolder(private val context: Context) {
     private var styleDark: Boolean? = null
     private var style: Style? = null
     private var latestMarker: LatLng? = null
+    private var latestMyLocation: LatLng? = null
 
     /** Keeps the attribution and logo clear of the UI drawn over the bottom of the map. */
     fun applyInsets(side: Int, bottom: Int) {
@@ -169,8 +180,9 @@ private class MapHolder(private val context: Context) {
         }
     }
 
-    fun loadStyle(dark: Boolean, marker: LatLng) {
+    fun loadStyle(dark: Boolean, marker: LatLng, myLocation: LatLng?) {
         latestMarker = marker
+        latestMyLocation = myLocation
         val readyMap = map ?: return
         if (styleDark != dark) {
             styleDark = dark
@@ -180,6 +192,22 @@ private class MapHolder(private val context: Context) {
                 style = loaded
                 loaded.applyPalette(if (dark) MapPalette.Dark else MapPalette.Light)
                 loaded.applyPoiIcons(context, dark)
+                loaded.addSource(GeoJsonSource(MY_LOCATION_SOURCE_ID, latestMyLocation.toFeatures()))
+                loaded.addLayer(
+                    CircleLayer(MY_LOCATION_HALO_LAYER_ID, MY_LOCATION_SOURCE_ID).withProperties(
+                        PropertyFactory.circleColor(MY_LOCATION_BLUE),
+                        PropertyFactory.circleRadius(16f),
+                        PropertyFactory.circleOpacity(0.18f),
+                    )
+                )
+                loaded.addLayer(
+                    CircleLayer(MY_LOCATION_DOT_LAYER_ID, MY_LOCATION_SOURCE_ID).withProperties(
+                        PropertyFactory.circleColor(MY_LOCATION_BLUE),
+                        PropertyFactory.circleRadius(7f),
+                        PropertyFactory.circleStrokeColor(MARKER_STROKE),
+                        PropertyFactory.circleStrokeWidth(2.5f),
+                    )
+                )
                 loaded.addSource(GeoJsonSource(MARKER_SOURCE_ID, (latestMarker ?: marker).toFeature()))
                 loaded.addLayer(
                     CircleLayer(MARKER_LAYER_ID, MARKER_SOURCE_ID).withProperties(
@@ -192,6 +220,7 @@ private class MapHolder(private val context: Context) {
             }
         } else {
             style?.getSourceAs<GeoJsonSource>(MARKER_SOURCE_ID)?.setGeoJson(marker.toFeature())
+            style?.getSourceAs<GeoJsonSource>(MY_LOCATION_SOURCE_ID)?.setGeoJson(myLocation.toFeatures())
         }
     }
 }
@@ -201,3 +230,7 @@ private fun LatLng.toMapLibre() = MapLibreLatLng(latitude, longitude)
 private fun MapLibreLatLng.toApp() = LatLng(latitude, longitude)
 
 private fun LatLng.toFeature() = Feature.fromGeometry(Point.fromLngLat(longitude, latitude))
+
+/** One point, or an empty collection when the location is not known. */
+private fun LatLng?.toFeatures() =
+    FeatureCollection.fromFeatures(if (this == null) emptyList() else listOf(toFeature()))
