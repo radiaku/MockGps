@@ -44,6 +44,7 @@ class MockLocationService : Service() {
         const val TAG = "MockLocationService"
         private const val NANOS_PER_MILLI = 1_000_000L
         private const val ACTION_STOP = "com.lilstiffy.mockgps.action.STOP_MOCKING"
+        private const val ACTION_RESUME = "com.lilstiffy.mockgps.action.RESUME_MOCKING"
         private const val NOTIFICATION_ID = 1
 
         // Pushing often keeps the fake fix fresh; while stuck there is no point hammering the system.
@@ -52,11 +53,23 @@ class MockLocationService : Service() {
 
         // The permission check is a call into the system, so once per second is plenty.
         private const val SETUP_CHECK_INTERVAL_MS = 1_000L
+
+        /** Whether a service in this process is mocking; false again after the process is killed. */
+        @Volatile
+        var isRunning = false
+            private set
+
+        /** For the watchdog: resumes the saved session, started with startForegroundService. */
+        fun resumeIntent(context: Context): Intent =
+            Intent(context, MockLocationService::class.java).setAction(ACTION_RESUME)
     }
 
     @Volatile
     var isMocking = false
-        private set
+        private set(value) {
+            field = value
+            isRunning = value
+        }
 
     /** The point to report. Null until a target is set; mocking won't start without one. */
     var latLng: LatLng? = null
@@ -82,6 +95,8 @@ class MockLocationService : Service() {
     private val container: AppContainer
         get() = (application as MockGpsApp).container
 
+    private val pausedNotification by lazy { MockingPausedNotification(this) }
+
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "Service created")
@@ -96,6 +111,20 @@ class MockLocationService : Service() {
                 latLng = it
                 startMockingLocation(resuming = true)
             }
+        } else if (intent?.action == ACTION_RESUME) {
+            // The watchdog raced a restart and found us mocking. It used startForegroundService,
+            // which must be answered with startForeground, even now. Only for this action:
+            // MainActivity calls startService on every launch and needs nothing.
+            latLng?.let { enterForeground(it) }
+        }
+        if (intent?.action == ACTION_RESUME && !isMocking) {
+            // Resuming failed, or the user stopped in the meantime. The watchdog's
+            // startForegroundService still has to be answered with startForeground: stopping
+            // without it crashes the app all the same. So enter the foreground, then leave.
+            // A later check or opening the app tries again.
+            enterForeground(latLng ?: container.history.latest())
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
         return START_STICKY
     }
@@ -145,8 +174,11 @@ class MockLocationService : Service() {
                 // battery optimisation exemption). The user never stopped, so keep the session:
                 // opening the app resumes it.
                 Log.w(TAG, "Couldn't resume mocking in the background; resumes when the app opens")
+                pausedNotification.show()
+                container.mockWatchdog.watch()
             } else {
                 container.mockSessionStore.clear()
+                container.mockWatchdog.stopWatching()
                 Toast.makeText(
                     applicationContext,
                     "Couldn't keep mocking in the background",
@@ -157,6 +189,8 @@ class MockLocationService : Service() {
             return
         }
         container.mockSessionStore.save(target)
+        container.mockWatchdog.watch()
+        pausedNotification.cancel()
         container.geocoder.addressLine(target) { showPlaceName(target, it) }
         GlobalScope.launch(Dispatchers.IO) {
             mockLocation()
@@ -168,6 +202,8 @@ class MockLocationService : Service() {
     /** The user asked to stop (app button or notification action): forget the session too. */
     private fun stopMockingLocation() {
         container.mockSessionStore.clear()
+        container.mockWatchdog.stopWatching()
+        pausedNotification.cancel()
         if (!isMocking) return
         isMocking = false
         problem = null
@@ -193,7 +229,8 @@ class MockLocationService : Service() {
 
     /** Returns false when the system doesn't let us run in the foreground right now. */
     private fun enterForeground(target: LatLng): Boolean {
-        val shown = notification.build(target, addressLine = null)
+        // The current name and problem: entering again while mocking must not blank them.
+        val shown = notification.build(target, placeName, problem)
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 // Not "location": from API 34 that type needs while-in-use location access, so

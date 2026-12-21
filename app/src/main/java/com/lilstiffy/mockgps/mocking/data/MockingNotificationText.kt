@@ -22,3 +22,7 @@ internal const val PROBLEM_TITLE = "Location isn't being faked"
 /** The notification text for [problem]; the fixable ones end with a hint to tap. */
 internal fun problemNotificationText(problem: MockProblem): String =
     if (problem.setupStep() != null) "${problem.reason()} Tap to fix." else problem.reason()
+
+internal const val PAUSED_TITLE = "Mocking paused"
+
+internal const val PAUSED_TEXT = "Tap to carry on."

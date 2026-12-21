@@ -55,4 +55,10 @@ class MockingNotificationTextTest {
             problemNotificationText(MockProblem.OTHER_APP_MOCKING)
         )
     }
+
+    @Test
+    fun thePausedNoticeTellsTheUserToTapToCarryOn() {
+        assertEquals("Mocking paused", PAUSED_TITLE)
+        assertEquals("Tap to carry on.", PAUSED_TEXT)
+    }
 }
