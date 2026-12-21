@@ -23,7 +23,10 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.lilstiffy.mockgps"
+        // This fork's own ID, so it installs next to the original app (com.lilstiffy.mockgps),
+        // which is signed with another key. Never change it again: an app with a new ID is a
+        // new app, and updates stop reaching people.
+        applicationId = "com.radiaku.mockgps"
         minSdk = 28
         targetSdk = 34
         versionCode = 6
