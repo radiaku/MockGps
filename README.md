@@ -56,7 +56,10 @@ a Quick Settings tile.
 
 You need a phone with Android 9 or newer.
 
-1. Build and install the app (see [Building](#building)).
+1. Download `MockGps-<version>.apk` from [Releases](https://github.com/radiaku/MockGps/releases)
+   and open it on your phone (allow installing from your browser or files app if asked), or
+   build it yourself (see [Building](#building)). It installs as its own app
+   (`com.radiaku.mockgps`), next to the original MockGps if you have that.
 2. Turn on developer options: **Settings → About phone**, tap **Build number** seven times.
 3. Choose the app: **Settings → Developer options → Select mock location app → MockGps**.
 4. Open MockGps and allow location and notifications. The first time you start mocking, allow
@@ -74,8 +77,25 @@ cd MockGps
 ./gradlew installDebug   # installs on a phone connected with USB debugging
 ```
 
-The debug build installs as **MockGps Debug** (`com.lilstiffy.mockgps.debug`), so it can sit next
+The debug build installs as **MockGps Debug** (`com.radiaku.mockgps.debug`), so it can sit next
 to a release build. No API keys or extra config files are needed.
+
+## Releasing
+
+Releases are built and signed by GitHub Actions (`.github/workflows/release.yml`):
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and write the release notes
+   in `docs/releases/v<version>.md`.
+2. Commit, push `master`, then push a tag: `git tag v1.2.0 && git push origin v1.2.0`.
+
+The workflow signs the APK with the release key from the repository secrets
+`RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD`, checks the signing certificate and
+that the version matches the tag, and publishes the release with the APK attached.
+
+To sign on your own machine, put a `keystore.properties` file (never committed) in the project
+root with `storeFile`, `passwordFile` (a file holding only the password) and `keyAlias`;
+`./gradlew assembleRelease` then gives a signed `app-release.apk`. Without it, release builds
+are unsigned.
 
 ## Good to know
 
@@ -86,6 +106,8 @@ to a release build. No API keys or extra config files are needed.
 - What you search for, and roughly where the marker is, goes to Google. Place photos load from
   Google's image servers.
 - The map needs an internet connection.
+- Only one app can fake the location at a time. Stop mocking in other apps (including another
+  copy of MockGps) before you start.
 - Some phones don't restart background apps that the system stopped. On those, open the app or
   tap the tile to carry on mocking.
 
