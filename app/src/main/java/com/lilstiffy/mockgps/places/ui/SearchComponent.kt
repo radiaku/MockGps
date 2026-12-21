@@ -1,9 +1,11 @@
 package com.lilstiffy.mockgps.places.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -53,8 +56,12 @@ fun SearchComponent(
             value = text,
             singleLine = true,
             maxLines = 1,
-            textStyle = TextStyle.Default,
-            label = { Text("Search Location") },
+            textStyle = TextStyle(fontSize = TEXT_SIZE),
+            // A placeholder, not a label: it goes away once there is text, instead of shrinking
+            // above it and squeezing what was typed.
+            placeholder = { Text("Search Location", fontSize = TEXT_SIZE) },
+            // Keeps long text from running under the search button drawn over the field's end.
+            trailingIcon = { Spacer(Modifier.size(56.dp)) },
             colors = TextFieldDefaults.textFieldColors(
                 containerColor = MaterialTheme.colorScheme.surface,
                 focusedIndicatorColor = Color.Transparent,
@@ -90,6 +97,8 @@ fun SearchComponent(
     }
 
 }
+
+private val TEXT_SIZE = 20.sp
 
 @Preview
 @Composable

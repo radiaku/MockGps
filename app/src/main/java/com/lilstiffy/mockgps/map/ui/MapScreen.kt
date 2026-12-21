@@ -8,9 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -147,7 +147,8 @@ fun MapScreen(
             SearchComponent(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .fillMaxHeight(0.075f)
+                    // Fixed, not a share of the screen: the field needs room for its 20sp text.
+                    .height(72.dp)
                     .fillMaxWidth()
                     .padding(4.dp)
                     .roundedShadow(32.dp)
