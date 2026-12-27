@@ -20,6 +20,7 @@ keystore.properties
 *.jks
 *.keystore
 app/release
-# Local Claude memory and instructions (personal, not shared)
+# Local agent memory and instructions (personal, not shared)
 /braintree/
 CLAUDE.local.md
+/AGENTS.md
