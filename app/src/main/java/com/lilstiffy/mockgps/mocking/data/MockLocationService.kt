@@ -34,9 +34,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Reports the chosen point as the GPS location. While mocking it runs in the foreground, with a
- * notification and a wake lock, so the system doesn't stop it in the background. The running
- * session is saved, so a restarted service resumes it until the user stops it.
+ * Reports the chosen point as the GPS and network location. While mocking it runs in the
+ * foreground, with a notification and a wake lock, so the system doesn't stop it in the
+ * background. The running session is saved, so a restarted service resumes it until the user
+ * stops it.
  */
 class MockLocationService : Service() {
 
@@ -47,6 +48,10 @@ class MockLocationService : Service() {
         private const val ACTION_RESUME = "com.lilstiffy.mockgps.action.RESUME_MOCKING"
         private const val ACTION_SHOW_NOTIFICATION = "com.lilstiffy.mockgps.action.SHOW_NOTIFICATION"
         private const val NOTIFICATION_ID = 1
+
+        // Network is mocked too: apps that read it in parallel with GPS (e.g. MiChat) would
+        // otherwise keep the real location while only GPS moves.
+        private val PROVIDERS = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
 
         // Pushing often keeps the fake fix fresh; while stuck there is no point hammering the system.
         private const val PUSH_INTERVAL_MS = 200L
@@ -285,11 +290,14 @@ class MockLocationService : Service() {
             .notify(NOTIFICATION_ID, notification.build(target, placeName, problem))
     }
 
-    /** Adds the fake GPS provider and turns it on; false when Android refuses. */
-    private fun addTestProvider(): Boolean {
+    /** Adds the fake providers and turns them on; false when Android refuses any of them. */
+    private fun addTestProviders(): Boolean = PROVIDERS.all(::addTestProvider)
+
+    /** Adds one fake provider and turns it on; false when Android refuses it. */
+    private fun addTestProvider(provider: String): Boolean {
         try {
             locationManager.addTestProvider(
-                LocationManager.GPS_PROVIDER,
+                provider,
                 true, // requiresNetwork
                 false, // requiresSatellite
                 false, // requiresCell
@@ -297,23 +305,27 @@ class MockLocationService : Service() {
                 false, // supportsAltitude
                 false, // supportsSpeed
                 false, // supportsBearing
-                ProviderProperties.POWER_USAGE_HIGH,
+                if (provider == LocationManager.GPS_PROVIDER) {
+                    ProviderProperties.POWER_USAGE_HIGH
+                } else {
+                    ProviderProperties.POWER_USAGE_LOW
+                },
                 ProviderProperties.ACCURACY_FINE
             )
         } catch (e: SecurityException) {
-            Log.w(TAG, "Couldn't add the test provider", e)
+            Log.w(TAG, "Couldn't add the $provider test provider", e)
             return false
         } catch (e: IllegalArgumentException) {
             // Already there (another app's, or ours from before): use it.
         }
         return try {
-            locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+            locationManager.setTestProviderEnabled(provider, true)
             true
         } catch (e: SecurityException) {
-            Log.w(TAG, "Couldn't enable the test provider", e)
+            Log.w(TAG, "Couldn't enable the $provider test provider", e)
             false
         } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Couldn't enable the test provider", e)
+            Log.w(TAG, "Couldn't enable the $provider test provider", e)
             false
         }
     }
@@ -351,7 +363,7 @@ class MockLocationService : Service() {
 
             var current = setupProblem
             if (current == null) {
-                if (!providerReady) providerReady = addTestProvider()
+                if (!providerReady) providerReady = addTestProviders()
                 if (providerReady) {
                     current = otherAppProblem(target, lastPushMillis)
                     lastPushMillis = push(target) ?: run {
@@ -368,29 +380,36 @@ class MockLocationService : Service() {
             delay(if (current != null || !providerReady) STUCK_INTERVAL_MS else PUSH_INTERVAL_MS)
         }
 
-        removeTestProvider(otherAppIsMocking = lastProblem == MockProblem.OTHER_APP_MOCKING)
+        removeTestProviders(otherAppIsMocking = lastProblem == MockProblem.OTHER_APP_MOCKING)
     }
 
-    /** Pushes [target] as the GPS fix; returns when it was pushed (elapsed clock), or null if refused. */
+    /**
+     * Pushes [target] to every fake provider; returns when it was pushed (elapsed clock), or null
+     * if any provider refused it.
+     */
     private fun push(target: LatLng): Long? {
-        val fix = Location(LocationManager.GPS_PROVIDER).apply {
-            latitude = target.latitude
-            longitude = target.longitude
-            altitude = 12.5
-            time = System.currentTimeMillis()
-            accuracy = 2f
-            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        var pushedAt: Long? = null
+        for (provider in PROVIDERS) {
+            val fix = Location(provider).apply {
+                latitude = target.latitude
+                longitude = target.longitude
+                altitude = 12.5
+                time = System.currentTimeMillis()
+                accuracy = 2f
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+            }
+            try {
+                locationManager.setTestProviderLocation(provider, fix)
+                pushedAt = fix.elapsedRealtimeNanos / NANOS_PER_MILLI
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Couldn't push the $provider location", e)
+                return null
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Couldn't push the $provider location", e)
+                return null
+            }
         }
-        return try {
-            locationManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, fix)
-            fix.elapsedRealtimeNanos / NANOS_PER_MILLI
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Couldn't push the location", e)
-            null
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Couldn't push the location", e)
-            null
-        }
+        return pushedAt
     }
 
     /** [MockProblem.OTHER_APP_MOCKING] when the phone's latest fix is another app's, else null. */
@@ -424,25 +443,27 @@ class MockLocationService : Service() {
         }
     }
 
-    /** Without this GPS keeps reporting the last fake point after mocking stops. */
-    private fun removeTestProvider(otherAppIsMocking: Boolean) {
-        // A new session may have started (and added the provider again) as this loop ended.
+    /** Without this providers keep reporting the last fake point after mocking stops. */
+    private fun removeTestProviders(otherAppIsMocking: Boolean) {
+        // A new session may have started (and added the providers again) as this loop ended.
         if (isMocking) return
-        // The provider is system-wide: removing it would end the other app's session too.
+        // The providers are system-wide: removing them would end the other app's session too.
         if (otherAppIsMocking) return
-        try {
-            locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, false)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Couldn't disable the test provider", e)
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Couldn't disable the test provider", e)
-        }
-        try {
-            locationManager.removeTestProvider(LocationManager.GPS_PROVIDER)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Couldn't remove the test provider", e)
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "Couldn't remove the test provider", e)
+        for (provider in PROVIDERS) {
+            try {
+                locationManager.setTestProviderEnabled(provider, false)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Couldn't disable the $provider test provider", e)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Couldn't disable the $provider test provider", e)
+            }
+            try {
+                locationManager.removeTestProvider(provider)
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Couldn't remove the $provider test provider", e)
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Couldn't remove the $provider test provider", e)
+            }
         }
     }
 

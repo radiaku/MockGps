@@ -19,8 +19,8 @@ import com.lilstiffy.mockgps.places.domain.MyLocationUpdates
 import java.util.concurrent.TimeUnit
 
 /**
- * Listens on every enabled provider at once. While mocking, GPS and fused report the fake point
- * (dropped as mock) but the network provider still reports the real one, so the dot stays real.
+ * Listens on every enabled provider at once. While mocking, every provider reports the fake
+ * point (dropped as mock), so the dot keeps its last real position.
  */
 class AndroidMyLocationUpdates(private val context: Context) : MyLocationUpdates {
     private val locationManager by lazy {
